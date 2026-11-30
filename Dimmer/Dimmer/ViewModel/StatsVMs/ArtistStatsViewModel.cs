@@ -17,7 +17,14 @@ public partial class ArtistStatsViewModel : ObservableObject, IDisposable
     [ObservableProperty] public partial IReadOnlyList<ChartPoint> ListTimeOfDayHeatmap { get; set; }
     [ObservableProperty] public partial IReadOnlyList<ChartPoint> ListDayOfWeekHeatmap { get; set; }
     [ObservableProperty] public partial IReadOnlyList<TrendStat> ListMonthlyTrend { get; set; }
-
+    [ObservableProperty] public partial TextStat TextCatalogFocus { get; set; }
+    [ObservableProperty] public partial TextStat TextFavoriteEra { get; set; }
+    [ObservableProperty] public partial TextStat TextFandomVelocity { get; set; }
+    [ObservableProperty] public partial TextStat TextComebackMonth { get; set; }
+    [ObservableProperty] public partial TextStat TextGatewayAlbum { get; set; }
+    [ObservableProperty] public partial TextStat TextAnchorAlbum { get; set; }
+    [ObservableProperty] public partial TextStat TextWeekendBias { get; set; }
+    [ObservableProperty] public partial TextStat TextArtistStatus { get; set; }
     // --- 10 SPECIFIC PROPERTIES ---
     [ObservableProperty] public partial TextStat TextLoyaltyIndex { get; set; }
     [ObservableProperty] public partial TextStat TextCatalogCompletion { get; set; }
@@ -55,6 +62,15 @@ public partial class ArtistStatsViewModel : ObservableObject, IDisposable
         _statsService.TopAlbums.Subscribe(v => ListTopAlbums = v).DisposeWith(_disposables);
         _statsService.DeepCuts.Subscribe(v => ListDeepCuts = v).DisposeWith(_disposables);
         _statsService.EraPreference.Subscribe(v => ListEraPreference = v).DisposeWith(_disposables);
+
+        _statsService.CatalogFocus.Subscribe(v => TextCatalogFocus = v).DisposeWith(_disposables);
+        _statsService.FavoriteEra.Subscribe(v => TextFavoriteEra = v).DisposeWith(_disposables);
+        _statsService.FandomVelocity.Subscribe(v => TextFandomVelocity = v).DisposeWith(_disposables);
+        _statsService.ComebackMonth.Subscribe(v => TextComebackMonth = v).DisposeWith(_disposables);
+        _statsService.GatewayAlbum.Subscribe(v => TextGatewayAlbum = v).DisposeWith(_disposables);
+        _statsService.AnchorAlbum.Subscribe(v => TextAnchorAlbum = v).DisposeWith(_disposables);
+        _statsService.WeekendBias.Subscribe(v => TextWeekendBias = v).DisposeWith(_disposables);
+        _statsService.ArtistStatus.Subscribe(v => TextArtistStatus = v).DisposeWith(_disposables);
     }
 
     public void LoadArtist(ObjectId artistId) => _statsService.SetArtistId(artistId);

@@ -1,5 +1,6 @@
 ﻿using SkiaSharp;
 using System.IO.Compression;
+using static Dimmer.Interfaces.Services.DimmerBackupService;
 
 namespace Dimmer.ViewModel;
 
@@ -51,13 +52,16 @@ public partial class SessionManagementViewModel : ObservableObject, IDisposable
     [ObservableProperty]
     public partial bool IsBusyLoadingDevices { get; set; }
 
-
+    DimmerBackupService _backupService;
+    public ObservableCollection<RealmBackupItem> RealmBackups { get; } = new();
     public SessionManagementViewModel(LoginViewModel loginViewModel,
         ILiveSessionManagerService sessionManager,
+        DimmerBackupService backupService,
       ParseLiveQueryClient lqClient,
         ILogger<SessionManagementViewModel> logger,
         BaseViewModel mainViewModel)
     {
+        _backupService = backupService ?? throw new ArgumentNullException(nameof(backupService));  
         LoginViewModel = loginViewModel ?? throw new ArgumentNullException(nameof(loginViewModel));
         _sessionManager = sessionManager;
         _logger = logger;
@@ -91,6 +95,103 @@ public partial class SessionManagementViewModel : ObservableObject, IDisposable
     }
     CompositeDisposable? lQDisposables;
 
+    [RelayCommand]
+    public async Task LoadRealmBackupsAsync()
+    {
+        if (IsBusyLoadingOnlineBackUp) return;
+        IsBusyLoadingOnlineBackUp = true;
+        try
+        {
+            var results = await ParseClient.Instance.CallCloudCodeFunctionAsync<IEnumerable<ParseObject>>(
+                "getRealmBackups",
+                new Dictionary<string, object>());
+
+            MainThread.BeginInvokeOnMainThread(() =>
+            {
+                RealmBackups.Clear();
+                if (results != null)
+                {
+                    foreach (var obj in results)
+                        RealmBackups.Add(new RealmBackupItem(obj, MyDeviceId));
+                }
+                HasOnlineBackup = RealmBackups.Count > 0;
+            });
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Failed to load Realm backups");
+            StatusMessage = "Could not load backups.";
+        }
+        finally
+        {
+            IsBusyLoadingOnlineBackUp = false;
+        }
+    }
+
+    [RelayCommand]
+    public async Task UploadRealmBackupAsync()
+    {
+        if (IsBusy) return;
+        IsBusy = true;
+        StatusMessage = "Compressing & uploading DB...";
+        try
+        {
+            bool ok = await UploadCompressedRealmBackupAsync(_backupService);
+            StatusMessage = ok ? "Compressed cloud backup uploaded!" : "Backup failed.";
+            if (ok) await LoadRealmBackupsAsync();
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Realm backup upload failed");
+            StatusMessage = $"Backup failed: {ex.Message}";
+        }
+        finally
+        {
+            IsBusy = false;
+        }
+    }
+
+    [RelayCommand]
+    public async Task RestoreRealmBackupAsync(RealmBackupItem? item)
+    {
+        if (item == null || IsBusy) return;
+        IsBusy = true;
+        StatusMessage = $"Restoring from {item.DeviceName}...";
+        try
+        {
+            var result = await RestoreFromCloudBackupObjectAsync(item.RawObject, _backupService);
+            StatusMessage = result.ToString();
+            await Shell.Current.DisplayAlertAsync("Restore", result.ToString(), "OK");
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Realm restore failed");
+            StatusMessage = $"Restore failed: {ex.Message}";
+        }
+        finally
+        {
+            IsBusy = false;
+        }
+    }
+
+    [RelayCommand]
+    public async Task RequestRemoteFavsAsync(UserDeviceSession? targetDevice)
+    {
+        if (targetDevice == null || ParseClient.Instance.CurrentUser == null) return;
+        StatusMessage = $"Requesting favorites from {targetDevice.DeviceName}...";
+
+        var cmd = new DeviceCommand
+        {
+            Command = "GetFavs",
+            SenderId = ParseClient.Instance.CurrentUser.ObjectId,
+            ReceiverId = ParseClient.Instance.CurrentUser.ObjectId,
+            SenderDeviceId = MyDeviceId,
+            TargetDeviceId = targetDevice.DeviceId,
+            IsProcessed = false
+        };
+        cmd.Set("ACL", new ParseACL(ParseClient.Instance.CurrentUser));
+        await cmd.SaveAsync();
+    }
 
     private async Task LoadCloudDataAsync()
     {
@@ -641,5 +742,90 @@ public partial class SessionManagementViewModel : ObservableObject, IDisposable
     public async Task UpdateDeviceNameAsync(UserDeviceSession dev)
     {
         await dev.SaveAsync();
+    }
+
+    public async Task<bool> UploadCompressedRealmBackupAsync(DimmerBackupService backupService)
+    {
+        var user = ParseClient.Instance.CurrentUser;
+        if (user == null) return false;
+
+        CompressedRealmExportResult? export = null;
+        try
+        {
+            export = await backupService.ExportCompressedRealmForCloudAsync(
+                stripEncryptionForCrossDevice: true);
+
+            string cleanDeviceId = MyDeviceId.Replace("|", "_");
+            string safeDate = DateTimeOffset.UtcNow.ToString("yyyyMMdd_HHmmss");
+            string fileName = $"DimmerDB_{DeviceInfo.Current.Idiom}_{cleanDeviceId}_{safeDate}.realm.gz";
+
+            // 1. Stream/upload compressed binary directly as ParseFile (no Base64 bloat)
+            await using var gzStream = File.OpenRead(export.GzFilePath);
+            var parseFile = new ParseFile(fileName, gzStream, "application/gzip");
+            
+            await parseFile.SaveAsync(ParseClient.Instance);
+
+            // 2. Call Cloud Function with the saved ParseFile + device metadata
+            var response = await ParseClient.Instance.CallCloudCodeFunctionAsync<IDictionary<string, object>>(
+                "saveRealmBackup",
+                new Dictionary<string, object>
+                {
+                { "backupFile", parseFile },
+                { "fileName", parseFile.Name },
+                { "fileUrl", parseFile.Url.AbsoluteUri },
+                { "deviceId", MyDeviceId },
+                { "deviceName", DeviceInfo.Current.Name },
+                { "deviceType", DeviceInfo.Current.Idiom.ToString() },       // "Phone", "Desktop"
+                { "devicePlatform", DeviceInfo.Current.Platform.ToString() }, // "Android", "WinUI"
+                { "deviceModel", DeviceInfo.Current.Model },
+                { "deviceManufacturer", DeviceInfo.Current.Manufacturer },
+                { "schemaVersion", (long)export.SchemaVersion },
+                { "songCount", export.SongsCount },
+                { "eventCount", export.PlayEventsCount },
+                { "uncompressedBytes", export.UncompressedBytes },
+                { "compressedBytes", export.CompressedBytes },
+                { "compressionFormat", "gzip" }
+                });
+
+            double ratio = export.UncompressedBytes > 0
+                ? (1.0 - (double)export.CompressedBytes / export.UncompressedBytes) * 100
+                : 0;
+            _logger.LogInformation(
+                "Realm backup uploaded ({Uncompressed}KB -> {Compressed}KB, {Ratio:F1}% saved)",
+                export.UncompressedBytes / 1024, export.CompressedBytes / 1024, ratio);
+
+            return true;
+        }
+        finally
+        {
+            if (export != null && File.Exists(export.GzFilePath))
+                File.Delete(export.GzFilePath);
+        }
+    }
+
+    public async Task<RealmRestoreResult> RestoreFromCloudBackupObjectAsync(
+    ParseObject backupObj,
+    DimmerBackupService backupService)
+    {
+        var file = backupObj.Get<ParseFile>("backupFile");
+        if (file?.Url == null)
+            return new RealmRestoreResult { ErrorMessage = "Backup file missing." };
+
+        string sourceDeviceId = backupObj.ContainsKey("deviceId") ? backupObj.Get<string>("deviceId") : "";
+        string sourcePlatform = backupObj.ContainsKey("devicePlatform") ? backupObj.Get<string>("devicePlatform") : "";
+        bool isPortable = !backupObj.ContainsKey("isPortableUnencrypted") || backupObj.Get<bool>("isPortableUnencrypted");
+
+        bool isExactSameDevice =
+            string.Equals(sourceDeviceId, MyDeviceId, StringComparison.OrdinalIgnoreCase) &&
+            string.Equals(sourcePlatform, DeviceInfo.Current.Platform.ToString(), StringComparison.OrdinalIgnoreCase);
+
+        using var httpClient = new HttpClient();
+        await using var networkStream = await httpClient.GetStreamAsync(file.Url);
+
+        // Same device can optionally full-swap; Phone <-> PC always merges via TitleDurationKey
+        return await backupService.RestoreFromCompressedStreamAsync(
+            networkStream,
+            useFullSwapSameDeviceOnly: isExactSameDevice,
+            backupIsUnencryptedPortable: isPortable);
     }
 }

@@ -1,4 +1,5 @@
 ﻿using Realms;
+using System.IO.Compression;
 
 namespace Dimmer.Interfaces.Services;
 
@@ -179,7 +180,8 @@ public class DimmerBackupService
     }
 
     // --- RESTORE OPTION B (Optional): Live Merge without Restart / Safe Across OSes ---
-    public async Task<RealmRestoreResult> MergeFromRealmBackupAsync(Stream backupStream)
+    public async Task<RealmRestoreResult> MergeFromRealmBackupAsync(Stream backupStream,
+    bool backupIsUnencryptedPortable = false)
     {
         var result = new RealmRestoreResult { RestartRequired = false };
         string tempImportPath = Path.Combine(FileSystem.CacheDirectory, $"DimmerImport_{Guid.NewGuid():N}.realm");
@@ -201,10 +203,9 @@ public class DimmerBackupService
                 };
                 if (liveRealm.Config is RealmConfiguration rc)
                 {
-                    importConfig.EncryptionKey = rc.EncryptionKey;
+                    importConfig.EncryptionKey = backupIsUnencryptedPortable ? null : rc.EncryptionKey;
                     importConfig.MigrationCallback = rc.MigrationCallback;
                 }
-
                 using var backupRealm = Realm.GetInstance(importConfig);
 
                 // Snapshot values from backupRealm before writing to liveRealm
@@ -334,5 +335,97 @@ public class DimmerBackupService
             if (Directory.Exists(mgmtDir)) Directory.Delete(mgmtDir, recursive: true);
         }
         catch { }
+    }
+
+    public record CompressedRealmExportResult(
+    string GzFilePath,
+    long UncompressedBytes,
+    long CompressedBytes,
+    int SongsCount,
+    int PlayEventsCount,
+    ulong SchemaVersion);
+
+    /// <summary>
+    /// Compacts the Realm DB (via WriteCopy), strips per-device encryption so GZip works
+    /// and other OSes can read it, and writes a .realm.gz file to CacheDirectory.
+    /// Caller should delete GzFilePath after uploading.
+    /// </summary>
+    public async Task<CompressedRealmExportResult> ExportCompressedRealmForCloudAsync(
+        bool stripEncryptionForCrossDevice = true)
+    {
+        string stamp = DateTimeOffset.UtcNow.ToString("yyyyMMdd_HHmmss");
+        string rawTempPath = Path.Combine(FileSystem.CacheDirectory, $"DimmerCloud_{stamp}.realm");
+        string gzTempPath = rawTempPath + ".gz";
+
+        DeleteRealmFileAndSidecars(rawTempPath);
+        if (File.Exists(gzTempPath)) File.Delete(gzTempPath);
+
+        int songsCount = 0;
+        int eventsCount = 0;
+        ulong schemaVersion = 0;
+
+        try
+        {
+            await Task.Run(() =>
+            {
+                using var realm = _realmFactory.GetRealmInstance();
+                schemaVersion = realm.Config.SchemaVersion;
+                songsCount = realm.All<SongModel>().Count();
+                eventsCount = realm.All<DimmerPlayEvent>().Count();
+
+                var exportConfig = new RealmConfiguration(rawTempPath)
+                {
+                    SchemaVersion = schemaVersion,
+                    // Critical: unencrypted copy compresses ~65-85% and opens on any OS
+                    EncryptionKey = stripEncryptionForCrossDevice
+                        ? null
+                        : (realm.Config is RealmConfiguration rc ? rc.EncryptionKey : null)
+                };
+
+                // WriteCopy compacts unused space & old MVCC versions automatically
+                realm.WriteCopy(exportConfig);
+            }).ConfigureAwait(false);
+
+            long uncompressedBytes = new FileInfo(rawTempPath).Length;
+
+            await using (var sourceStream = File.OpenRead(rawTempPath))
+            await using (var destStream = File.Create(gzTempPath))
+            await using (var gzip = new GZipStream(destStream, CompressionLevel.SmallestSize))
+            {
+                await sourceStream.CopyToAsync(gzip).ConfigureAwait(false);
+            }
+
+            long compressedBytes = new FileInfo(gzTempPath).Length;
+
+            return new CompressedRealmExportResult(
+                gzTempPath,
+                uncompressedBytes,
+                compressedBytes,
+                songsCount,
+                eventsCount,
+                schemaVersion);
+        }
+        finally
+        {
+            // Always remove the uncompressed intermediate .realm copy
+            DeleteRealmFileAndSidecars(rawTempPath);
+        }
+    }
+
+    /// <summary>
+    /// Decompresses a .realm.gz stream on-the-fly and restores via Merge (cross-device)
+    /// or Staged Swap (same-device only).
+    /// </summary>
+    public async Task<RealmRestoreResult> RestoreFromCompressedStreamAsync(
+        Stream compressedStream,
+        bool useFullSwapSameDeviceOnly = false,
+        bool backupIsUnencryptedPortable = true)
+    {
+        await using var gzip = new GZipStream(compressedStream, CompressionMode.Decompress, leaveOpen: true);
+
+        if (useFullSwapSameDeviceOnly)
+            return await StageRealmRestoreAsync(gzip).ConfigureAwait(false);
+
+        return await MergeFromRealmBackupAsync(gzip, backupIsUnencryptedPortable).ConfigureAwait(false);
     }
 }

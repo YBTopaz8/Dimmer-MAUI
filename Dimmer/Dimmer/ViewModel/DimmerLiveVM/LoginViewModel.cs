@@ -158,6 +158,7 @@ public partial class LoginViewModel : ObservableObject
         await _authService.LogoutAsync();
         CurrentUserOnline=null;
         // await _navigationService.NavigateToLoginPageAsync();
+        IsAuthenticated = false;    
         IsBusy = false;
     }
 
