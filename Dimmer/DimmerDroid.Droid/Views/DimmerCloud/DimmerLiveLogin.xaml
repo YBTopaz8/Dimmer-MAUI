@@ -9,6 +9,4 @@
     xmlns:models="clr-namespace:Dimmer.Data.ModelView;assembly=Dimmer"
     xmlns:vm="clr-namespace:Dimmer.ViewModels"
     x:DataType="globalVM:LoginViewModel"
-    Shell.NavBarIsVisible="False">
-   
-</ContentPage>
+    Shell.NavBarIsVisible="False" />

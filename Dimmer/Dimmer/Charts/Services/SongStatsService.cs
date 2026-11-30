@@ -1,5 +1,6 @@
 ﻿using System;
 using System.Collections.Generic;
+using System.Reactive.Concurrency;
 using System.Text;
 
 namespace Dimmer.Charts.Services;
@@ -36,43 +37,62 @@ public class SongStatsService
     public IObservable<IReadOnlyList<ChartPoint>> ActionRadar { get; }
     public IObservable<IReadOnlyList<ChartPoint>> DropOffHeatmap { get; }
     public IObservable<IReadOnlyList<SongPairing>> PerfectPairings { get; }
-    public IObservable<IReadOnlyList<TrendStat>> DailyTrend { get; internal set; }
-    public object WeekendVsWeekday { get; internal set; }
-    public object AveragePlaysPerActiveDay { get; internal set; }
-    public object LongestDrought { get; internal set; }
-    public object ConsistencyScore { get; internal set; }
-    public object MaxSessionDuration { get; internal set; }
-    public object PeakBingeIntensity { get; internal set; }
-    public object HourOfPower { get; internal set; }
-    public object SeasonalVibe { get; internal set; }
-    public object RepeatOffender { get; internal set; }
-    public object TimeBias { get; internal set; }
-    public object Resurrection { get; internal set; }
-    public object NextMilestone { get; internal set; }
-    public object SkipTrend { get; internal set; }
-    public object DiscoveryAnniversary { get; internal set; }
+    
+    
+
+    public IObservable<TextStat> HourOfPower { get; }
+    public IObservable<TextStat> SeasonalVibe { get; }
+    public IObservable<TextStat> RepeatOffender { get; }
+    public IObservable<TextStat> TimeBias { get; }
+    public IObservable<TextStat> Resurrection { get; }
+    public IObservable<TextStat> NextMilestone { get; }
+    public IObservable<TextStat> SkipTrend { get; }
+    public IObservable<TextStat> DiscoveryAnniversary { get; }
 
     public SongStatsService(IRealmFactory realmF)
     {
         _realmF = realmF;
         _mainThreadRealm = _realmF.GetRealmInstance();
 
-        var snapshotStream = _currentSongId.Where(id => id.HasValue).Select(id => id.Value)
-           .Select(songId => _mainThreadRealm.All<DimmerPlayEvent>().Where(e => e.SongId == songId).AsObservableChangeSet()
-               .Throttle(TimeSpan.FromMilliseconds(250)).Select(_ => songId)
-               .Select(id => Observable.FromAsync(() =>
-               {
-                   _isLoading.OnNext(true);
-                   return Task.Run(() =>
-                   {
-                       using var bgRealm = _realmF.GetRealmInstance();
-                       var bgSong = bgRealm.Find<SongModel>(id);
-                       var songEvents = bgRealm.All<DimmerPlayEvent>().Filter("SongId == $0", (QueryArgument)id).OrderBy(e => e.DatePlayed).ToList();
-                       var allEvents = bgRealm.All<DimmerPlayEvent>().OrderBy(e => e.DatePlayed).ToList();
-                       return CalculateSnapshot(bgSong, songEvents, allEvents, bgRealm);
-                   });
-               })).Switch()).Switch().Do(_ => _isLoading.OnNext(false)).Publish().RefCount();
+        var snapshotStream = _currentSongId
+            .Where(id => id.HasValue)
+            .Select(id => id!.Value)
+            .ObserveOn(RxSchedulers.UI) // Always touch _mainThreadRealm on UI thread
+            .Select(songId =>
+                _mainThreadRealm.All<DimmerPlayEvent>()
+                    .Where(e => e.SongId == songId)
+                    .AsObservableChangeSet()
+                    .Throttle(TimeSpan.FromMilliseconds(150), RxSchedulers.UI) // Stay on UI thread
+                    .Select(_ => songId))
+            .Switch()
+            .Do(_ => _isLoading.OnNext(true))
+            .ObserveOn(RxSchedulers.Background) // Safe hop to background thread
+            .Select(id =>
+            {
+                try
+                {
+                    using var bgRealm = _realmF.GetRealmInstance();
+                    var bgSong = bgRealm.Find<SongModel>(id);
+                    var songEvents = bgRealm.All<DimmerPlayEvent>()
+                        .Filter("SongId == $0", (QueryArgument)id)
+                        .OrderBy(e => e.DatePlayed)
+                        .ToList();
 
+                    return CalculateSnapshot(bgSong, songEvents, bgRealm);
+                }
+                catch (Exception ex)
+                {
+                    Debug.WriteLine($"[SongStatsService] Error: {ex}");
+                    return SongSnapshot.Empty();
+                }
+            })
+            .ObserveOn(RxSchedulers.UI)
+            .Do(_ =>
+            {
+                _isLoading.OnNext(false);
+            })
+            .Publish()
+            .RefCount();
         // Bind Common
         TotalTime = snapshotStream.Select(s => s.TotalTime).ObserveOn(RxSchedulers.UI);
         PlaySkipRatio = snapshotStream.Select(s => s.PlaySkipRatio).ObserveOn(RxSchedulers.UI);
@@ -93,11 +113,17 @@ public class SongStatsService
         ActionRadar = snapshotStream.Select(s => s.Radar).ObserveOn(RxSchedulers.UI);
         DropOffHeatmap = snapshotStream.Select(s => s.DropOff).ObserveOn(RxSchedulers.UI);
         PerfectPairings = snapshotStream.Select(s => s.Pairings).ObserveOn(RxSchedulers.UI);
+        HourOfPower = snapshotStream.Select(s => s.HourOfPowerStat).ObserveOn(RxSchedulers.UI);
+        SeasonalVibe = snapshotStream.Select(s => s.SeasonalStat).ObserveOn(RxSchedulers.UI);
+        RepeatOffender = snapshotStream.Select(s => s.RepeatStat).ObserveOn(RxSchedulers.UI);
+        TimeBias = snapshotStream.Select(s => s.AmPmStat).ObserveOn(RxSchedulers.UI);
+        Resurrection = snapshotStream.Select(s => s.ResFactor).ObserveOn(RxSchedulers.UI);
+        NextMilestone = snapshotStream.Select(s => s.MileStoneStat).ObserveOn(RxSchedulers.UI);
+        SkipTrend = snapshotStream.Select(s => s.SkipVelStat).ObserveOn(RxSchedulers.UI);
+        DiscoveryAnniversary = snapshotStream.Select(s => s.AnnivStat).ObserveOn(RxSchedulers.UI);
 
-
-        DiscoveryAnniversary = snapshotStream.Select(s => s.Lifespan).ObserveOn(RxSchedulers.UI);
     }
-    private SongSnapshot CalculateSnapshot(SongModel? song, List<DimmerPlayEvent> events, List<DimmerPlayEvent> allEvents, Realm bgRealm)
+    private SongSnapshot CalculateSnapshot(SongModel? song, List<DimmerPlayEvent> events, Realm bgRealm)
     {
         if (song == null || events.Count == 0) return SongSnapshot.Empty();
 
@@ -128,14 +154,25 @@ public class SongStatsService
         // ========================================================
         // FAST METRICS
         // ========================================================
-        var compRate = new TextStat("Completion Rate", plays > 0 ? $"{((double)completes / plays) * 100:F1}%" : "0%");
+        var compRate = new TextStat(
+           "Completion Rate",
+           plays > 0 ? $"{((double)completes / plays) * 100:F1}%" : "0%",
+           $"{completes} of {plays} starts finished");
 
         // Use the pre-filtered skip/complete events
         var avgDurList = events.Where(e => e.PlayType == 5 || e.PlayType == 3).Select(e => e.PositionInSeconds).ToList();
-        var avgDur = new TextStat("Avg Listen", TimeSpan.FromSeconds(avgDurList.Count > 0 ? avgDurList.Average() : 0).ToString(@"mm\:ss"));
+
+        var avgDur = new TextStat(
+            "Avg Listen",
+            TimeSpan.FromSeconds(avgDurList.Count > 0 ? avgDurList.Average() : 0).ToString(@"mm\:ss"),
+            "Average stop/complete time"); 
 
         var bingeGroup = completeEvents.GroupBy(e => e.DatePlayed.Date).OrderByDescending(g => g.Count()).FirstOrDefault();
-        var binge = new TextStat("Binge Factor", bingeGroup != null ? $"{bingeGroup.Count()} plays in 1 day" : "N/A");
+
+        var binge = new TextStat(
+            "Binge Factor",
+            bingeGroup != null ? $"{bingeGroup.Count()} plays" : "N/A",
+            bingeGroup != null ? $"Peak on {bingeGroup.Key:MMM d, yyyy}" : "No completed days");
 
         var radar = new List<ChartPoint> {
         new("Plays", plays),
@@ -155,6 +192,7 @@ public class SongStatsService
 
         // Eddington Number
         var dailyPlays = events.GroupBy(e => e.DatePlayed.Date).Select(g => g.Count()).OrderByDescending(c => c).ToList();
+
         int eddington = dailyPlays.Where((count, index) => count >= index + 1).Count();
         var eddStat = new TextStat("Eddington No.", eddington.ToString(), $"Played {eddington}+ times on {eddington}+ days");
 
@@ -168,6 +206,7 @@ public class SongStatsService
             maxStreak = Math.Max(maxStreak, currentStreak);
             lastDate = date;
         }
+
         var streakStat = new TextStat("Max Play Streak", $"{maxStreak} Days", "Consecutive days played");
 
         // Time To Skip
@@ -178,21 +217,36 @@ public class SongStatsService
         Dictionary<ObjectId, int> pairingsDict = new();
         int totalFollowUps = 0;
 
+
+        var minDate = events[0].DatePlayed;
+        var maxDate = events[^1].DatePlayed.AddMinutes(15);
+
+        var windowEvents = bgRealm.All<DimmerPlayEvent>()
+            .Where(e => e.DatePlayed > minDate && e.DatePlayed <= maxDate)
+            .OrderBy(e => e.DatePlayed)
+            .AsEnumerable()
+            .Select(e => (e.DatePlayed, e.SongId))
+            .ToList();
+
+        int w = 0;
         foreach (var ev in events)
         {
-            var nextEndTime = ev.DatePlayed.AddMinutes(15);
-            var nextEvent = bgRealm.All<DimmerPlayEvent>()
-                .Where(e => e.DatePlayed > ev.DatePlayed && e.DatePlayed <= nextEndTime)
-                .OrderBy(e => e.DatePlayed)
-                .FirstOrDefault();
+            var evTime = ev.DatePlayed;
+            var limit = evTime.AddMinutes(15);
 
-            if (nextEvent != null && nextEvent.SongId.HasValue && nextEvent.SongId != song.Id)
+            while (w < windowEvents.Count && windowEvents[w].DatePlayed <= evTime)
+                w++;
+
+            if (w < windowEvents.Count && windowEvents[w].DatePlayed <= limit)
             {
-                pairingsDict[nextEvent.SongId.Value] = pairingsDict.GetValueOrDefault(nextEvent.SongId.Value) + 1;
-                totalFollowUps++;
+                var nextSongId = windowEvents[w].SongId;
+                if (nextSongId.HasValue && nextSongId.Value != song.Id)
+                {
+                    pairingsDict[nextSongId.Value] = pairingsDict.GetValueOrDefault(nextSongId.Value) + 1;
+                    totalFollowUps++;
+                }
             }
         }
-
         var pairings = pairingsDict.OrderByDescending(kvp => kvp.Value).Take(10).Select(kvp =>
         {
             var pairedSongInDB = bgRealm.Find<SongModel>(kvp.Key);
@@ -213,6 +267,7 @@ public class SongStatsService
         // DATE & TIME METRICS (Using the cached localHours!)
         // ========================================================
         var hourOfPower = localHours.GroupBy(h => h).OrderByDescending(g => g.Count()).FirstOrDefault();
+
         var hourOfPowerStat = new TextStat("Hour of Power", hourOfPower != null ? $"{hourOfPower.Key}:00" : "N/A", "Most frequent listening hour");
 
         var seasonPlays = events.GroupBy(e => (e.DatePlayed.Month % 12) / 3).OrderByDescending(g => g.Count()).FirstOrDefault();
@@ -246,9 +301,14 @@ public class SongStatsService
 
         // Skip Velocity (Using pre-filtered skipEvents!)
         var recentSkips = skipEvents.OrderByDescending(e => e.DatePlayed).Take(5).Select(e => e.PositionInSeconds).ToList();
+
         var oldSkips = skipEvents.OrderBy(e => e.DatePlayed).Take(5).Select(e => e.PositionInSeconds).ToList();
-        double recentAvg = recentSkips.Any() ? recentSkips.Average() : 0;
-        double oldAvg = oldSkips.Any() ? oldSkips.Average() : 0;
+
+
+        double recentAvg = recentSkips.Count > 0 ? recentSkips.Average() : 0;
+
+        double oldAvg = oldSkips.Count > 0 ? oldSkips.Average() : 0;
+
         var skipVelStat = new TextStat("Skip Trend", recentAvg > oldAvg ? "More Patient" : "Less Patient", "Patience trend over time");
 
         // Anniversary
@@ -262,13 +322,13 @@ public class SongStatsService
             CommonStatsHelper.GetTimeOfDayHeatmap(events), CommonStatsHelper.GetDayOfWeekHeatmap(events),
             CommonStatsHelper.GetRollingMonthlyTrend(events), CommonStatsHelper.GetRollingWeeklyTrend(events),
             CommonStatsHelper.GetDiscoveryLifespan(events), compRate, avgDur, binge, predict, eddStat,
-            streakStat, patienceStat, radar, dropOff, pairings);
+            streakStat, patienceStat, radar, dropOff, pairings, hourOfPowerStat);
     }
-    private record SongSnapshot(TextStat TotalTime,TextStat SeasonalStat, TextStat RepeatStat, TextStat AmPmStat, TextStat ResFactor, IReadOnlyList<ChartPoint> PlaySkipRatio,TextStat MileStoneStat,TextStat SkipVelStat,TextStat AnnivStat, IReadOnlyList<ChartPoint> TimeOfDayHeatmap, IReadOnlyList<ChartPoint> DayOfWeekHeatmap, IReadOnlyList<TrendStat> MonthlyTrend,  IReadOnlyList<TrendStat> WeeklyTrend, TextStat Lifespan, TextStat CompRate, TextStat AvgDuration, TextStat Binge, TextStat Predict, TextStat Eddington, TextStat Streak, TextStat TimeToSkip, IReadOnlyList<ChartPoint> Radar, IReadOnlyList<ChartPoint> DropOff, IReadOnlyList<SongPairing> Pairings)
+    private record SongSnapshot(TextStat TotalTime,TextStat SeasonalStat, TextStat RepeatStat, TextStat AmPmStat, TextStat ResFactor, IReadOnlyList<ChartPoint> PlaySkipRatio,TextStat MileStoneStat,TextStat SkipVelStat,TextStat AnnivStat, IReadOnlyList<ChartPoint> TimeOfDayHeatmap, IReadOnlyList<ChartPoint> DayOfWeekHeatmap, IReadOnlyList<TrendStat> MonthlyTrend,  IReadOnlyList<TrendStat> WeeklyTrend, TextStat Lifespan, TextStat CompRate, TextStat AvgDuration, TextStat Binge, TextStat Predict, TextStat Eddington, TextStat Streak, TextStat TimeToSkip, IReadOnlyList<ChartPoint> Radar, IReadOnlyList<ChartPoint> DropOff, IReadOnlyList<SongPairing> Pairings, TextStat HourOfPowerStat)
     {
         public static SongSnapshot Empty()
         {
-            return new SongSnapshot(TotalTime: new TextStat("", ""), SeasonalStat: new TextStat("", ""), RepeatStat: new TextStat("", ""), AmPmStat: new TextStat("", ""), ResFactor: new TextStat("", ""), PlaySkipRatio: new List<ChartPoint>(), MileStoneStat: new TextStat("", ""), SkipVelStat: new TextStat("", ""), AnnivStat: new TextStat("", ""), TimeOfDayHeatmap: new List<ChartPoint>(), DayOfWeekHeatmap: new List<ChartPoint>(), MonthlyTrend: new List<TrendStat>(), WeeklyTrend: new List<TrendStat>(), Lifespan: new TextStat("", ""), CompRate: new TextStat("", ""), AvgDuration: new TextStat("", ""), Binge: new TextStat("", ""), Predict: new TextStat("", ""), Eddington: new TextStat("", ""), Streak: new TextStat("", ""), TimeToSkip: new TextStat("", ""), Radar: new List<ChartPoint>(), DropOff: new List<ChartPoint>(), Pairings: new List<SongPairing>());
+            return new SongSnapshot(TotalTime: new TextStat("", ""), SeasonalStat: new TextStat("", ""), RepeatStat: new TextStat("", ""), AmPmStat: new TextStat("", ""), ResFactor: new TextStat("", ""), PlaySkipRatio: new List<ChartPoint>(), MileStoneStat: new TextStat("", ""), SkipVelStat: new TextStat("", ""), AnnivStat: new TextStat("", ""), TimeOfDayHeatmap: new List<ChartPoint>(), DayOfWeekHeatmap: new List<ChartPoint>(), MonthlyTrend: new List<TrendStat>(), WeeklyTrend: new List<TrendStat>(), Lifespan: new TextStat("", ""), CompRate: new TextStat("", ""), AvgDuration: new TextStat("", ""), Binge: new TextStat("", ""), Predict: new TextStat("", ""), Eddington: new TextStat("", ""), Streak: new TextStat("", ""), TimeToSkip: new TextStat("", ""), Radar: new List<ChartPoint>(), DropOff: new List<ChartPoint>(), Pairings: new List<SongPairing>(), HourOfPowerStat: new TextStat("", ""));
         }
     }
 }

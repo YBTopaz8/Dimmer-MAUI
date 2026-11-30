@@ -36,7 +36,7 @@ public partial class SongModelView : ObservableObject
        
         Title = string.IsNullOrEmpty(title)?string.Empty:title;
         DurationInSeconds = duration;
-        TitleDurationKey = $"{Title.ToLowerInvariant().Trim()}|{duration}";
+        TitleDurationKey = $"{Title.ToLowerInvariant().Trim()}|{Math.Round(duration)}";
     }
     [ObservableProperty]
     public partial string ArtistName { get; set; } 
@@ -372,9 +372,6 @@ public partial class UserNoteModelView : ObservableObject
     public partial int UserRating { get; set; }
     [ObservableProperty]
     public partial string? MessageColor { get; set; }
-
-
-
 }
 
 public enum SongType { Track, Segment }

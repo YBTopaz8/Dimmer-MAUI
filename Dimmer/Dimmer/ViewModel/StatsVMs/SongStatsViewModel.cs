@@ -77,7 +77,15 @@ public partial class SongStatsViewModel : ObservableObject, IDisposable
         _statsService.DropOffHeatmap.Subscribe(v => ListDropOffHeatmap = v).DisposeWith(_disposables);
         _statsService.PerfectPairings.Subscribe(v => ListPerfectPairings = v).DisposeWith(_disposables);
 
-        
+        _statsService.WeeklyTrend.Subscribe(v => ListWeeklyTrend = v).DisposeWith(_disposables);
+        _statsService.HourOfPower.Subscribe(v => TextHourOfPower = v).DisposeWith(_disposables);
+        _statsService.SeasonalVibe.Subscribe(v => TextSeasonalVibe = v).DisposeWith(_disposables);
+        _statsService.RepeatOffender.Subscribe(v => TextRepeatOffender = v).DisposeWith(_disposables);
+        _statsService.TimeBias.Subscribe(v => TextTimeBias = v).DisposeWith(_disposables);
+        _statsService.Resurrection.Subscribe(v => TextResurrection = v).DisposeWith(_disposables);
+        _statsService.NextMilestone.Subscribe(v => TextNextMilestone = v).DisposeWith(_disposables);
+        _statsService.SkipTrend.Subscribe(v => TextSkipTrend = v).DisposeWith(_disposables);
+        _statsService.DiscoveryAnniversary.Subscribe(v => TextDiscoveryAnniversary = v).DisposeWith(_disposables);
 
     }
 

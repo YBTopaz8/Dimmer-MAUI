@@ -195,6 +195,7 @@ public partial class ChatViewModel : ObservableObject, IDisposable
     // This method is called by the UI as the user types in the search box
     partial void OnUserSearchTermChanged(string value)
     {
+
         // Debounce to avoid excessive searching while typing
         Observable.Return(value)
             .Throttle(TimeSpan.FromMilliseconds(500))

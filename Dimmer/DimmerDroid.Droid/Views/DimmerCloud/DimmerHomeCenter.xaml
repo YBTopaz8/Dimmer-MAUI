@@ -7,126 +7,695 @@
     xmlns:dimmerLiveModels="clr-namespace:Dimmer.DimmerLive.Models;assembly=Dimmer"
     xmlns:dx="http://schemas.devexpress.com/maui"
     xmlns:globalVM="clr-namespace:Dimmer.ViewModel;assembly=Dimmer"
-    xmlns:local="clr-namespace:Dimmer.Views.CustomViews"
-    xmlns:models="clr-namespace:Dimmer.Data.ModelView;assembly=Dimmer"
-    xmlns:vm="clr-namespace:Dimmer.ViewModels"
+    xmlns:liveVM="clr-namespace:Dimmer.ViewModel.DimmerLiveVM;assembly=Dimmer"
     x:Name="MyPage"
-    Title="Dimmer Live"
-    x:DataType="globalVM:SessionManagementViewModel"
+    Title="Dimmer Cloud"
     Shell.ForegroundColor="DarkSlateBlue">
-
 
     <ContentPage.Resources>
         <ResourceDictionary>
-
             <conv:BoolToInverseConverter x:Key="BoolToInverseConverter" />
-
         </ResourceDictionary>
     </ContentPage.Resources>
+
     <Grid
         x:Name="MainGrid"
-        Padding="5"
         Loaded="MainGrid_Loaded"
-        RowDefinitions="auto,*"
-        RowSpacing="10">
+        RowDefinitions="Auto,Auto,*,Auto"
+        Unloaded="MainGrid_Unloaded">
 
-        <FlexLayout Grid.Row="0" JustifyContent="SpaceBetween">
-            <dx:DXStackLayout Grid.Row="0" ItemSpacing="10">
-                <Label FontSize="23" Text="{Binding CurrentUser.Username}" />
-                <Label FontSize="13" Text="{Binding BaseVM.CurrentPlayingSongView.Title}" />
+        <!--  ==================== 1. COMPACT ANDROID HEADER ====================  -->
+        <Grid
+            x:Name="HeaderSection"
+            Grid.Row="0"
+            Padding="12,10,12,6"
+            x:DataType="globalVM:SessionManagementViewModel"
+            ColumnDefinitions="Auto,*,Auto"
+            ColumnSpacing="12">
 
+            <!--  Tappable Avatar -> Pick Photo on Android  -->
+            <Border
+                Grid.Column="0"
+                HeightRequest="54"
+                Stroke="DarkSlateBlue"
+                StrokeShape="RoundRectangle 27"
+                StrokeThickness="2"
+                WidthRequest="54">
+                <Border.GestureRecognizers>
+                    <TapGestureRecognizer Tapped="Avatar_Tapped" />
+                </Border.GestureRecognizers>
+                <dx:DXImage Aspect="AspectFill" Source="{Binding CurrentUser.ProfileImagePath}" />
+            </Border>
 
-            </dx:DXStackLayout>
-            <dx:DXImage
-                Aspect="Fill"
-                HeightRequest="180"
-                HorizontalOptions="Start"
-                Source="{Binding CurrentUser.ProfileImagePath}"
-                WidthRequest="180" />
+            <VerticalStackLayout
+                Grid.Column="1"
+                Spacing="2"
+                VerticalOptions="Center">
+                <HorizontalStackLayout Spacing="6">
+                    <Label
+                        FontAttributes="Bold"
+                        FontSize="17"
+                        Text="{Binding CurrentUser.Username, FallbackValue='Dimmer User'}" />
+                    <Border
+                        Padding="6,1"
+                        BackgroundColor="DarkSlateBlue"
+                        IsVisible="{Binding CurrentUser.IsPremium}"
+                        StrokeShape="RoundRectangle 8"
+                        StrokeThickness="0"
+                        VerticalOptions="Center">
+                        <Label
+                            FontAttributes="Bold"
+                            FontSize="10"
+                            Text="PRO"
+                            TextColor="White" />
+                    </Border>
+                </HorizontalStackLayout>
 
-        </FlexLayout>
+                <Label
+                    FontSize="12"
+                    LineBreakMode="TailTruncation"
+                    Opacity="0.75"
+                    Text="{Binding BaseVM.CurrentPlayingSongView.Title, StringFormat='Playing: {0}', TargetNullValue='Nothing playing'}" />
 
+                <Label
+                    FontSize="11"
+                    LineBreakMode="TailTruncation"
+                    Text="{Binding StatusMessage}"
+                    TextColor="DarkSlateBlue" />
+            </VerticalStackLayout>
 
+            <ActivityIndicator
+                Grid.Column="2"
+                IsRunning="{Binding IsBusy}"
+                IsVisible="{Binding IsBusy}"
+                VerticalOptions="Center"
+                Color="DarkSlateBlue" />
+        </Grid>
 
-        <dx:DXStackLayout Grid.Row="1" ItemSpacing="15">
+        <!--  ==================== 2. ANDROID SEGMENTED TAB BAR ====================  -->
+        <Grid
+            Grid.Row="1"
+            Padding="10,4,10,8"
+            ColumnDefinitions="*,*,*,*"
+            ColumnSpacing="6">
+            <dx:DXButton
+                x:Name="TabBackupBtn"
+                Grid.Column="0"
+                Clicked="TabBackup_Clicked"
+                Content="Cloud"
+                CornerRadius="12"
+                FontSize="12" />
+            <dx:DXButton
+                x:Name="TabDevicesBtn"
+                Grid.Column="1"
+                Clicked="TabDevices_Clicked"
+                Content="Devices"
+                CornerRadius="12"
+                FontSize="12" />
+            <dx:DXButton
+                x:Name="TabChatBtn"
+                Grid.Column="2"
+                Clicked="TabChat_Clicked"
+                Content="Chat"
+                CornerRadius="12"
+                FontSize="12" />
+            <dx:DXButton
+                x:Name="TabSocialBtn"
+                Grid.Column="3"
+                Clicked="TabSocial_Clicked"
+                Content="Social"
+                CornerRadius="12"
+                FontSize="12" />
+        </Grid>
 
-            <dx:DXStackLayout
-                Padding="10"
-                BorderColor="Gray"
-                BorderThickness="1"
-                CornerRadius="15"
-                VerticalOptions="Start">
-                <dx:DXStackLayout x:Name="HasBackUpSectionOnline" IsVisible="{Binding HasOnlineBackup}">
-                    <FlexLayout JustifyContent="SpaceBetween" />
-                </dx:DXStackLayout>
+        <!--  ==================== 3. TAB CONTENT HOST ====================  -->
+        <Grid Grid.Row="2">
 
-                <dx:DXStackLayout
-                    x:Name="HasNoBackUpSectionOnline"
-                    HorizontalOptions="Center"
-                    IsVisible="{Binding HasOnlineBackup, Converter={conv:BoolToInverseConverter}}"
-                    ItemSpacing="10">
-                    <Label Text="Backup Account" />
-                    <Button
-                        x:Name="PerformOnlineBackup"
-                        Clicked="PerformOnlineBackup_Clicked"
-                        Text="Backup" />
-                </dx:DXStackLayout>
+            <!--  ********** TAB 1: CLOUD BACKUP & REFERRALS **********  -->
+            <ScrollView
+                x:Name="BackupTabView"
+                x:DataType="globalVM:SessionManagementViewModel"
+                IsVisible="True">
+                <dx:DXStackLayout Padding="12,4,12,16" ItemSpacing="14">
 
+                    <!--  Backup Action Card  -->
+                    <dx:DXStackLayout
+                        Padding="14"
+                        BorderColor="Gray"
+                        BorderThickness="1"
+                        CornerRadius="14"
+                        ItemSpacing="10">
+                        <FlexLayout AlignItems="Center" JustifyContent="SpaceBetween">
+                            <VerticalStackLayout Spacing="2">
+                                <Label
+                                    FontAttributes="Bold"
+                                    FontSize="16"
+                                    Text="Compressed Realm Cloud Backup" />
+                                <Label
+                                    FontSize="12"
+                                    Opacity="0.7"
+                                    Text="Sync songs &amp; play history across Phone &amp; PC" />
+                            </VerticalStackLayout>
+                            <dx:DXButton
+                                Command="{Binding LoadRealmBackupsCommand}"
+                                Content="Refresh"
+                                CornerRadius="10"
+                                FontSize="12" />
+                        </FlexLayout>
 
+                        <dx:DXButton
+                            Command="{Binding UploadRealmBackupCommand}"
+                            Content="Backup This Device (.realm.gz)"
+                            CornerRadius="12" />
+                    </dx:DXStackLayout>
 
+                    <!--  Available Backups List (Phone / Desktop tagged)  -->
+                    <Label
+                        FontAttributes="Bold"
+                        FontSize="14"
+                        Text="Cloud Snapshots (Tap Restore to Merge)" />
 
-            </dx:DXStackLayout>
+                    <ActivityIndicator
+                        IsRunning="{Binding IsBusyLoadingOnlineBackUp}"
+                        IsVisible="{Binding IsBusyLoadingOnlineBackUp}"
+                        Color="DarkSlateBlue" />
 
-            <Grid RowDefinitions="auto,*">
+                    <Label
+                        FontSize="13"
+                        HorizontalOptions="Center"
+                        IsVisible="{Binding HasOnlineBackup, Converter={StaticResource BoolToInverseConverter}}"
+                        Opacity="0.6"
+                        Text="No compressed backups yet. Tap Backup above." />
 
-                <dx:DXCollectionView
-                    x:Name="AllDevicesCollectionView"
-                    Grid.Row="1"
-                    Header="{Binding OtherDevices.Count, StringFormat='My Devices ({0})'}"
-                    ItemSeparatorThickness="1"
-                    ItemsSource="{Binding OtherDevices}">
+                    <VerticalStackLayout BindableLayout.ItemsSource="{Binding RealmBackups}" Spacing="10">
+                        <BindableLayout.ItemTemplate>
+                            <DataTemplate x:DataType="dimmerLiveModels:RealmBackupItem">
+                                <Border
+                                    Padding="12"
+                                    Stroke="Gray"
+                                    StrokeShape="RoundRectangle 12"
+                                    StrokeThickness="1">
+                                    <Grid ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto,Auto">
+                                        <Label
+                                            Grid.Row="0"
+                                            Grid.Column="0"
+                                            FontAttributes="Bold"
+                                            FontSize="15"
+                                            Text="{Binding DeviceName}" />
+                                        <Label
+                                            Grid.Row="0"
+                                            Grid.Column="1"
+                                            FontSize="11"
+                                            Opacity="0.75"
+                                            Text="{Binding SizeDisplay}"
+                                            VerticalOptions="Center" />
 
-                    <dx:DXCollectionView.ItemTemplate>
-                        <DataTemplate x:DataType="dimmerLiveModels:UserDeviceSession">
-                            <dx:DXStackLayout
-                                Padding="10"
-                                BorderColor="Gray"
-                                BorderThickness="1"
-                                CornerRadius="15"
-                                ItemSpacing="10">
-                                <Label Text="{Binding DeviceName, StringFormat='Device Name : {0}'}" />
-                                <Label Text="{Binding DeviceIdiom, StringFormat='Device Type : {0}'}" />
-                                <Label Text="{Binding DeviceOSVersion, StringFormat='Device OS Version : {0}'}" />
-                                <Label Text="{Binding CreatedAt, StringFormat='Created At : {0}'}" />
-                                <dx:DXButton
-                                    x:Name="EditDeviceName"
-                                    BackgroundColor="Transparent"
-                                    BorderColor="DarkSlateBlue"
-                                    BorderThickness="1"
-                                    Clicked="EditDevice_Clicked"
-                                    CommandParameter="{Binding .}"
+                                        <Label
+                                            Grid.Row="1"
+                                            Grid.Column="0"
+                                            FontSize="12"
+                                            Text="{Binding DeviceBadge}"
+                                            TextColor="DarkSlateBlue" />
+                                        <Label
+                                            Grid.Row="1"
+                                            Grid.Column="1"
+                                            FontSize="11"
+                                            Opacity="0.65"
+                                            Text="{Binding CreatedAtDisplay}" />
+
+                                        <Label
+                                            Grid.Row="2"
+                                            Grid.Column="0"
+                                            Margin="0,6,0,0"
+                                            FontSize="12"
+                                            Opacity="0.8"
+                                            Text="{Binding SummaryText}"
+                                            VerticalOptions="Center" />
+
+                                        <dx:DXButton
+                                            Grid.Row="2"
+                                            Grid.Column="1"
+                                            Margin="0,6,0,0"
+                                            Command="{Binding Source={x:Reference BackupTabView}, Path=BindingContext.RestoreRealmBackupCommand}"
+                                            CommandParameter="{Binding .}"
+                                            Content="Restore"
+                                            CornerRadius="10"
+                                            FontSize="12" />
+                                    </Grid>
+                                </Border>
+                            </DataTemplate>
+                        </BindableLayout.ItemTemplate>
+                    </VerticalStackLayout>
+
+                    <!--  Referral Program Card  -->
+                    <dx:DXStackLayout
+                        Padding="14"
+                        BorderColor="Gray"
+                        BorderThickness="1"
+                        CornerRadius="14"
+                        ItemSpacing="8">
+                        <Label
+                            FontAttributes="Bold"
+                            FontSize="16"
+                            Text="Invite Friends (Unlock Pro)" />
+                        <Label
+                            FontSize="12"
+                            Opacity="0.75"
+                            Text="{Binding ReferralStats, TargetNullValue='Generate a referral code to share.'}" />
+
+                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                            <Border
+                                Grid.Column="0"
+                                Padding="10,8"
+                                Stroke="DarkSlateBlue"
+                                StrokeShape="RoundRectangle 10"
+                                StrokeThickness="1">
+                                <Label
+                                    FontAttributes="Bold"
+                                    FontSize="15"
                                     HorizontalOptions="Center"
-                                    Icon="pena.png"
-                                    IconColor="DarkSlateBlue"
-                                    ShowContent="False"
-                                    ShowIcon="True" />
+                                    Text="{Binding CurrentReferralCode, TargetNullValue='No code yet'}" />
+                            </Border>
 
-                            </dx:DXStackLayout>
+                            <dx:DXButton
+                                Grid.Column="1"
+                                Clicked="CopyReferral_Clicked"
+                                Content="Copy"
+                                CornerRadius="10" />
+                        </Grid>
+
+                        <dx:DXButton
+                            Command="{Binding CreateReferralCodeCommand}"
+                            Content="Generate / Load My Code"
+                            CornerRadius="12" />
+                    </dx:DXStackLayout>
+
+                </dx:DXStackLayout>
+            </ScrollView>
+
+            <!--  ********** TAB 2: DEVICES & REMOTE TRANSFER **********  -->
+            <ScrollView
+                x:Name="DevicesTabView"
+                x:DataType="globalVM:SessionManagementViewModel"
+                IsVisible="False">
+                <dx:DXStackLayout Padding="12,4,12,16" ItemSpacing="12">
+
+                    <Label
+                        FontAttributes="Bold"
+                        FontSize="15"
+                        Text="{Binding OtherDevices.Count, StringFormat='Linked Devices ({0})'}" />
+
+                    <dx:DXCollectionView
+                        x:Name="AllDevicesCollectionView"
+                        ItemSeparatorThickness="8"
+                        ItemsSource="{Binding OtherDevices}">
+                        <dx:DXCollectionView.ItemTemplate>
+                            <DataTemplate x:DataType="dimmerLiveModels:UserDeviceSession">
+                                <dx:DXStackLayout
+                                    Padding="12"
+                                    BorderColor="Gray"
+                                    BorderThickness="1"
+                                    CornerRadius="14"
+                                    ItemSpacing="8">
+
+                                    <Grid ColumnDefinitions="*,Auto">
+                                        <VerticalStackLayout Grid.Column="0" Spacing="2">
+                                            <Label
+                                                FontAttributes="Bold"
+                                                FontSize="15"
+                                                Text="{Binding DeviceName}" />
+                                            <Label
+                                                FontSize="12"
+                                                Opacity="0.75"
+                                                Text="{Binding DeviceIdiom, StringFormat='Type: {0}'}" />
+                                            <Label
+                                                FontSize="11"
+                                                Opacity="0.65"
+                                                Text="{Binding DeviceOSVersion, StringFormat='OS: {0}'}" />
+                                        </VerticalStackLayout>
+
+                                        <dx:DXButton
+                                            Grid.Column="1"
+                                            BackgroundColor="Transparent"
+                                            BorderColor="DarkSlateBlue"
+                                            BorderThickness="1"
+                                            Clicked="EditDevice_Clicked"
+                                            CommandParameter="{Binding .}"
+                                            Icon="pena.png"
+                                            IconColor="DarkSlateBlue"
+                                            ShowContent="False"
+                                            ShowIcon="True" />
+                                    </Grid>
+
+                                    <!--  Quick Action Row  -->
+                                    <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
+                                        <dx:DXButton
+                                            Grid.Column="0"
+                                            Command="{Binding Source={x:Reference DevicesTabView}, Path=BindingContext.TransferToDeviceCommand}"
+                                            CommandParameter="{Binding .}"
+                                            Content="Send Playback"
+                                            CornerRadius="10"
+                                            FontSize="12" />
+                                        <dx:DXButton
+                                            Grid.Column="1"
+                                            Command="{Binding Source={x:Reference DevicesTabView}, Path=BindingContext.RequestRemoteFavsCommand}"
+                                            CommandParameter="{Binding .}"
+                                            Content="Pull Favs"
+                                            CornerRadius="10"
+                                            FontSize="12" />
+                                    </Grid>
+                                </dx:DXStackLayout>
+                            </DataTemplate>
+                        </dx:DXCollectionView.ItemTemplate>
+                    </dx:DXCollectionView>
+
+                    <!--  Remote Favs Received Preview  -->
+                    <Label
+                        FontAttributes="Bold"
+                        FontSize="14"
+                        Text="Received Remote Favorites" />
+
+                    <VerticalStackLayout BindableLayout.ItemsSource="{Binding FavSongs}" Spacing="6">
+                        <BindableLayout.ItemTemplate>
+                            <DataTemplate x:DataType="globalVM:SessionManagementViewModel+FavSongsTransferClass">
+                                <Border
+                                    Padding="10"
+                                    Stroke="Gray"
+                                    StrokeShape="RoundRectangle 10"
+                                    StrokeThickness="1">
+                                    <Grid ColumnDefinitions="*,Auto">
+                                        <VerticalStackLayout Grid.Column="0">
+                                            <Label
+                                                FontAttributes="Bold"
+                                                FontSize="13"
+                                                Text="{Binding TitleDurationKey}" />
+                                            <Label
+                                                FontSize="11"
+                                                Opacity="0.7"
+                                                Text="{Binding ArtistName}" />
+                                        </VerticalStackLayout>
+                                        <Label
+                                            Grid.Column="1"
+                                            FontSize="11"
+                                            Text="{Binding PlayCount, StringFormat='{0} plays'}"
+                                            VerticalOptions="Center" />
+                                    </Grid>
+                                </Border>
+                            </DataTemplate>
+                        </BindableLayout.ItemTemplate>
+                    </VerticalStackLayout>
+
+                </dx:DXStackLayout>
+            </ScrollView>
+
+            <!--  ********** TAB 3: CHAT & DEVICE TERMINAL **********  -->
+            <Grid
+                x:Name="ChatTabView"
+                Padding="10,4,10,8"
+                x:DataType="liveVM:ChatViewModel"
+                IsVisible="False"
+                RowDefinitions="Auto,Auto,Auto,*,Auto"
+                RowSpacing="8">
+
+                <!--  Quick Chat Shortcuts + User Search  -->
+                <HorizontalStackLayout Grid.Row="0" Spacing="6">
+                    <dx:DXButton
+                        Command="{Binding LoadGeneralChatCommand}"
+                        Content="General"
+                        CornerRadius="10"
+                        FontSize="12" />
+                    <dx:DXButton
+                        Command="{Binding StartNoteToSelfCommand}"
+                        Content="Notes"
+                        CornerRadius="10"
+                        FontSize="12" />
+                </HorizontalStackLayout>
+
+                <!--  Horizontal Conversations + Device Terminals Strip  -->
+                <CollectionView
+                    Grid.Row="1"
+                    HeightRequest="42"
+                    ItemsSource="{Binding Conversations}"
+                    SelectedItem="{Binding SelectedConversation}"
+                    SelectionMode="Single">
+                    <CollectionView.ItemsLayout>
+                        <LinearItemsLayout ItemSpacing="6" Orientation="Horizontal" />
+                    </CollectionView.ItemsLayout>
+                    <CollectionView.ItemTemplate>
+                        <DataTemplate x:DataType="dimmerLiveModels:ChatConversation">
+                            <Border
+                                Padding="12,6"
+                                Stroke="DarkSlateBlue"
+                                StrokeShape="RoundRectangle 16"
+                                StrokeThickness="1">
+                                <Label
+                                    FontSize="12"
+                                    Text="{Binding Name, TargetNullValue='Chat'}"
+                                    VerticalOptions="Center" />
+                            </Border>
                         </DataTemplate>
-                    </dx:DXCollectionView.ItemTemplate>
-                </dx:DXCollectionView>
-                <dx:DXStackLayout Grid.Row="0" />
+                    </CollectionView.ItemTemplate>
+                </CollectionView>
+
+                <!--  Search User to Start DM  -->
+                <VerticalStackLayout Grid.Row="2" Spacing="4">
+                    <dx:TextEdit
+                        LabelText="Start DM with user"
+                        PlaceholderText="Type username..."
+                        Text="{Binding UserSearchTerm}" />
+
+                    <CollectionView
+                        HeightRequest="44"
+                        ItemsSource="{Binding UserSearchResults}"
+                        SelectionMode="None">
+                        <CollectionView.ItemsLayout>
+                            <LinearItemsLayout ItemSpacing="6" Orientation="Horizontal" />
+                        </CollectionView.ItemsLayout>
+                        <CollectionView.ItemTemplate>
+                            <DataTemplate x:DataType="dimmerLiveModels:UserModelOnline">
+                                <dx:DXButton
+                                    Command="{Binding Source={x:Reference ChatTabView}, Path=BindingContext.FindAndStartChatCommand}"
+                                    CommandParameter="{Binding .}"
+                                    Content="{Binding Username}"
+                                    CornerRadius="12"
+                                    FontSize="12" />
+                            </DataTemplate>
+                        </CollectionView.ItemTemplate>
+                    </CollectionView>
+                </VerticalStackLayout>
+
+                <!--  Messages Feed  -->
+                <Border
+                    Grid.Row="3"
+                    Padding="8"
+                    Stroke="Gray"
+                    StrokeShape="RoundRectangle 12"
+                    StrokeThickness="1">
+                    <Grid RowDefinitions="Auto,*">
+                        <Label
+                            Grid.Row="0"
+                            Margin="0,0,0,6"
+                            FontAttributes="Bold"
+                            FontSize="13"
+                            Text="{Binding SelectedConversation.Name, StringFormat='Channel: {0}', TargetNullValue='Select a conversation'}" />
+
+                        <dx:DXCollectionView
+                            Grid.Row="1"
+                            ItemSeparatorThickness="6"
+                            ItemsSource="{Binding Messages}">
+                            <dx:DXCollectionView.ItemTemplate>
+                                <DataTemplate x:DataType="dimmerLiveModels:ChatMessage">
+                                    <Border
+                                        Padding="10,6"
+                                        Stroke="#336A5ACD"
+                                        StrokeShape="RoundRectangle 10"
+                                        StrokeThickness="1">
+                                        <VerticalStackLayout Spacing="2">
+                                            <Label
+                                                FontAttributes="Bold"
+                                                FontSize="11"
+                                                Text="{Binding Username, TargetNullValue='User'}"
+                                                TextColor="DarkSlateBlue" />
+                                            <Label FontSize="14" Text="{Binding Text}" />
+                                        </VerticalStackLayout>
+                                    </Border>
+                                </DataTemplate>
+                            </dx:DXCollectionView.ItemTemplate>
+                        </dx:DXCollectionView>
+                    </Grid>
+                </Border>
+
+                <!--  Bottom Android Composer (Share Song + Message + Send)  -->
+                <Grid
+                    Grid.Row="4"
+                    ColumnDefinitions="Auto,*,Auto"
+                    ColumnSpacing="6">
+                    <dx:DXButton
+                        Grid.Column="0"
+                        Command="{Binding ShareCurrentSongCommand}"
+                        Content="♪"
+                        CornerRadius="12"
+                        FontSize="16"
+                        WidthRequest="46" />
+                    <Entry
+                        Grid.Column="1"
+                        Placeholder="Message..."
+                        ReturnCommand="{Binding SendMessageCommand}"
+                        Text="{Binding NewMessageText}" />
+                    <dx:DXButton
+                        Grid.Column="2"
+                        Command="{Binding SendMessageCommand}"
+                        Content="Send"
+                        CornerRadius="12" />
+                </Grid>
             </Grid>
-        </dx:DXStackLayout>
+
+            <!--  ********** TAB 4: SOCIAL (SEARCH, REQUESTS, FRIENDS) **********  -->
+            <ScrollView
+                x:Name="SocialTabView"
+                x:DataType="globalVM:SocialViewModel"
+                IsVisible="False">
+                <dx:DXStackLayout Padding="12,4,12,16" ItemSpacing="14">
+
+                    <!--  Find Friends  -->
+                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                        <dx:TextEdit
+                            Grid.Column="0"
+                            LabelText="Find Listeners"
+                            PlaceholderText="Search by username..."
+                            Text="{Binding UserSearchTerm}" />
+                        <dx:DXButton
+                            Grid.Column="1"
+                            Command="{Binding SearchForUsersCommand}"
+                            Content="Search"
+                            CornerRadius="12"
+                            VerticalOptions="Center" />
+                    </Grid>
+
+                    <!--  Search Results  -->
+                    <VerticalStackLayout BindableLayout.ItemsSource="{Binding SearchResults}" Spacing="6">
+                        <BindableLayout.ItemTemplate>
+                            <DataTemplate x:DataType="dimmerLiveModels:UserModelOnline">
+                                <Border
+                                    Padding="10"
+                                    Stroke="Gray"
+                                    StrokeShape="RoundRectangle 12"
+                                    StrokeThickness="1">
+                                    <Grid ColumnDefinitions="*,Auto">
+                                        <Label
+                                            Grid.Column="0"
+                                            FontAttributes="Bold"
+                                            Text="{Binding Username}"
+                                            VerticalOptions="Center" />
+                                        <dx:DXButton
+                                            Grid.Column="1"
+                                            Command="{Binding Source={x:Reference SocialTabView}, Path=BindingContext.SendFriendRequestCommand}"
+                                            CommandParameter="{Binding .}"
+                                            Content="Add"
+                                            CornerRadius="10"
+                                            FontSize="12" />
+                                    </Grid>
+                                </Border>
+                            </DataTemplate>
+                        </BindableLayout.ItemTemplate>
+                    </VerticalStackLayout>
+
+                    <!--  Incoming Friend Requests  -->
+                    <Label
+                        FontAttributes="Bold"
+                        FontSize="15"
+                        Text="{Binding FriendRequests.Count, StringFormat='Friend Requests ({0})'}" />
+
+                    <VerticalStackLayout BindableLayout.ItemsSource="{Binding FriendRequests}" Spacing="8">
+                        <BindableLayout.ItemTemplate>
+                            <DataTemplate x:DataType="dimmerLiveModels:FriendRequest">
+                                <Border
+                                    Padding="10"
+                                    Stroke="DarkSlateBlue"
+                                    StrokeShape="RoundRectangle 12"
+                                    StrokeThickness="1">
+                                    <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="6">
+                                        <!--  Verify Sender property name on your FriendRequest model  -->
+                                        <Label
+                                            Grid.Column="0"
+                                            FontAttributes="Bold"
+                                            Text="{Binding Sender.Username, TargetNullValue='Friend Request'}"
+                                            VerticalOptions="Center" />
+                                        <dx:DXButton
+                                            Grid.Column="1"
+                                            Command="{Binding Source={x:Reference SocialTabView}, Path=BindingContext.AcceptRequestCommand}"
+                                            CommandParameter="{Binding .}"
+                                            Content="Accept"
+                                            CornerRadius="10"
+                                            FontSize="12" />
+                                        <dx:DXButton
+                                            Grid.Column="2"
+                                            Command="{Binding Source={x:Reference SocialTabView}, Path=BindingContext.RejectRequestCommand}"
+                                            CommandParameter="{Binding .}"
+                                            Content="Decline"
+                                            CornerRadius="10"
+                                            FontSize="12" />
+                                    </Grid>
+                                </Border>
+                            </DataTemplate>
+                        </BindableLayout.ItemTemplate>
+                    </VerticalStackLayout>
+
+                    <!--  Friends List (Tap Chat to jump straight to DM)  -->
+                    <Label
+                        FontAttributes="Bold"
+                        FontSize="15"
+                        Text="{Binding Friends.Count, StringFormat='Friends ({0})'}" />
+
+                    <VerticalStackLayout BindableLayout.ItemsSource="{Binding Friends}" Spacing="8">
+                        <BindableLayout.ItemTemplate>
+                            <DataTemplate x:DataType="dimmerLiveModels:UserModelOnline">
+                                <Border
+                                    Padding="10"
+                                    Stroke="Gray"
+                                    StrokeShape="RoundRectangle 12"
+                                    StrokeThickness="1">
+                                    <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="10">
+                                        <Border
+                                            Grid.Column="0"
+                                            HeightRequest="36"
+                                            StrokeShape="RoundRectangle 18"
+                                            StrokeThickness="0"
+                                            WidthRequest="36">
+                                            <dx:DXImage Aspect="AspectFill" Source="{Binding ProfileImagePath}" />
+                                        </Border>
+                                        <Label
+                                            Grid.Column="1"
+                                            FontAttributes="Bold"
+                                            Text="{Binding Username}"
+                                            VerticalOptions="Center" />
+                                        <dx:DXButton
+                                            Grid.Column="2"
+                                            Clicked="MessageFriend_Clicked"
+                                            CommandParameter="{Binding .}"
+                                            Content="Chat"
+                                            CornerRadius="10"
+                                            FontSize="12" />
+                                    </Grid>
+                                </Border>
+                            </DataTemplate>
+                        </BindableLayout.ItemTemplate>
+                    </VerticalStackLayout>
+
+                </dx:DXStackLayout>
+            </ScrollView>
+        </Grid>
+
+        <!--  ==================== 4. LOGIN BOTTOM SHEET ====================  -->
         <dx:BottomSheet
             x:Name="LoginBottomSheet"
+            Grid.RowSpan="4"
             x:DataType="globalVM:LoginViewModel"
             AllowedState="HalfExpanded"
             BackgroundColor="{AppThemeBinding Dark=Black,
                                               Light=#DDE3E9}"
             HalfExpandedRatio="0.8">
             <dx:BottomSheet.Content>
-
                 <dx:DXStackLayout Padding="20" ItemSpacing="10">
                     <dx:DXStackLayout.Resources>
                         <ResourceDictionary>
@@ -137,12 +706,13 @@
                                 <Setter Property="TextColor" Value="{AppThemeBinding Light=Black, Dark=White}" />
                             </Style>
                             <Style TargetType="dx:TextEdit">
-                                <Setter Property="PlaceholderColor" Value="{AppThemeBinding Light=Black, Dark=White}" />
                                 <Setter Property="LabelColor" Value="{AppThemeBinding Light=Black, Dark=White}" />
+                                <Setter Property="PlaceholderColor" Value="{AppThemeBinding Light=Black, Dark=White}" />
                                 <Setter Property="TextColor" Value="{AppThemeBinding Light=Black, Dark=White}" />
                             </Style>
                         </ResourceDictionary>
                     </dx:DXStackLayout.Resources>
+
                     <Label
                         FontAttributes="Bold"
                         FontSize="20"
@@ -161,7 +731,6 @@
                         HorizontalOptions="Center"
                         ItemSpacing="10"
                         Orientation="Horizontal">
-
                         <dx:DXButton Command="{Binding LoginCommand}" Content="Login" />
                         <dx:DXButton Command="{Binding RegisterCommand}" Content="Register" />
                     </dx:DXStackLayout>

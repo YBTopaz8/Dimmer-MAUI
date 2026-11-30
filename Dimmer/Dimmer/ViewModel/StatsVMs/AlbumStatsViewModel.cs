@@ -27,7 +27,14 @@ public partial class AlbumStatsViewModel : ObservableObject, IDisposable
     [ObservableProperty] public partial IReadOnlyList<ChartPoint> ListPlaysPerTrack { get; set; }
     [ObservableProperty] public partial IReadOnlyList<ChartPoint> ListBpmFlow { get; set; }
     [ObservableProperty] public partial IReadOnlyList<InsightStat> ListInsights { get; set; }
-
+    [ObservableProperty] public partial TextStat TextSideAVsSideB { get; set; }
+    [ObservableProperty] public partial TextStat TextTheCloser { get; set; }
+    [ObservableProperty] public partial TextStat TextAlbumPatience { get; set; }
+    [ObservableProperty] public partial TextStat TextConsumptionVelocity { get; set; }
+    [ObservableProperty] public partial TextStat TextInterludeSurvival { get; set; }
+    [ObservableProperty] public partial TextStat TextAlbumVibe { get; set; }
+    [ObservableProperty] public partial TextStat TextCoreTrio { get; set; }
+    [ObservableProperty] public partial TextStat TextIntroSkipRate { get; set; }
     public AlbumStatsViewModel(AlbumStatsService statsService)
     {
         _statsService = statsService;
@@ -51,6 +58,16 @@ public partial class AlbumStatsViewModel : ObservableObject, IDisposable
         _statsService.PlaysPerTrack.Subscribe(v => ListPlaysPerTrack = v).DisposeWith(_disposables);
         _statsService.BpmFlow.Subscribe(v => ListBpmFlow = v).DisposeWith(_disposables);
         _statsService.Insights.Subscribe(v => ListInsights = v).DisposeWith(_disposables);
+
+        _statsService.SideAVsSideB.Subscribe(v => TextSideAVsSideB = v).DisposeWith(_disposables);
+        _statsService.TheCloser.Subscribe(v => TextTheCloser = v).DisposeWith(_disposables);
+        _statsService.AlbumPatience.Subscribe(v => TextAlbumPatience = v).DisposeWith(_disposables);
+        _statsService.ConsumptionVelocity.Subscribe(v => TextConsumptionVelocity = v).DisposeWith(_disposables);
+        _statsService.InterludeSurvival.Subscribe(v => TextInterludeSurvival = v).DisposeWith(_disposables);
+        _statsService.AlbumVibe.Subscribe(v => TextAlbumVibe = v).DisposeWith(_disposables);
+        _statsService.CoreTrio.Subscribe(v => TextCoreTrio = v).DisposeWith(_disposables);
+        _statsService.IntroSkipRate.Subscribe(v => TextIntroSkipRate = v).DisposeWith(_disposables);
+    
     }
 
     public void LoadAlbum(ObjectId albumId) => _statsService.SetAlbumId(albumId);

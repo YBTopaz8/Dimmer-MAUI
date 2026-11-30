@@ -62,7 +62,7 @@ public interface IDimmerAudioService : IAsyncDisposable
     double CurrentPosition { get; }
     double Duration { get; }
 
-    Task InitializeEngineAsync(string? outputDeviceId = null);
+    Task InitializeEngineAsync(string? outputDeviceId = null, bool autoStart = true );
     Task InitializeAsync(SongModelView songModel, double pos);
     Task PlayAsync(double pos = -1);
     Task PauseAsync();
@@ -115,4 +115,5 @@ public interface IDimmerAudioService : IAsyncDisposable
 
     AudioOutputDevice? GetCurrentAudioOutputDevice();
     void SetDucking(bool isDucked);
+
 }

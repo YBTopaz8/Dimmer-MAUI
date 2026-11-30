@@ -182,7 +182,7 @@ public partial class OwnAudioService : IDimmerAudioService
     // ==========================================================
     // INITIALIZATION & DEVICE ROUTING
     // ==========================================================
-    public async Task InitializeEngineAsync(string? outputDeviceId = null)
+    public async Task InitializeEngineAsync(string? outputDeviceId = null,bool autoStart=true)
     {
         if (OwnaudioNet.Engine?.UnderlyingEngine is not null)
         {
@@ -217,7 +217,8 @@ public partial class OwnAudioService : IDimmerAudioService
             // ONLY setup the mixer if the Engine successfully bound to hardware or mock
             if (OwnaudioNet.Engine?.UnderlyingEngine != null)
             {
-                OwnaudioNet.Start();
+                if (autoStart)
+                    OwnaudioNet.Start();
 
                 _mixer = new AudioMixer(OwnaudioNet.Engine!.UnderlyingEngine, bufferSizeInFrames: 1024);
 
@@ -231,19 +232,11 @@ public partial class OwnAudioService : IDimmerAudioService
                 _mixer.AddMasterEffect(_reverbEffect);
                 _mixer.AddMasterEffect(_smartMasterEffect);
 
-                _mixer.PlaybackEnded += (s, e) =>
-                {
-                    Task.Run(() =>
-                    {
-                        if (_currentSong.Value != null)
-                        {
-                            _playbackState.OnNext(DimmerPlaybackState.PlayCompleted);
-                            _playEnded.OnNext(_currentSong.Value);
-                        }
-                    });
-                };
+                _mixer.PlaybackEnded += OnMixerPlaybackEnded;
 
-                _mixer.Start();
+                if (autoStart)
+                    _mixer.Start();
+
                 _mixer.MasterVolume = (float)_volume.Value;
             }
             // Fetch devices to update UI state
@@ -406,7 +399,8 @@ public partial class OwnAudioService : IDimmerAudioService
                     _mainSource.Seek(pos);
                     _lastEnginePos = pos;
                 }
-                
+                OwnaudioNet.Start();
+                _mainSource.Play();
                 _mixer?.Start();
                 _watch.Start();
                 _playbackState.OnNext(DimmerPlaybackState.Playing);
@@ -1103,7 +1097,7 @@ public partial class OwnAudioService : IDimmerAudioService
             await Task.Delay(80);
 
             // 5. Re-initialize on the target device (null = system default)
-            await InitializeEngineAsync(outputDeviceId);
+            await InitializeEngineAsync(outputDeviceId,wasPlaying);
 
             // 6. Recreate FileSource with the NEW engine's SampleRate & Channels
             if (currentSong != null && OwnaudioNet.Engine?.UnderlyingEngine != null && _mixer != null)
@@ -1128,32 +1122,35 @@ public partial class OwnAudioService : IDimmerAudioService
 
                 if (wasPlaying)
                 {
+                    OwnaudioNet.Start();
                     _mixer.Start();
                     _watch.Start();
                     _playbackState.OnNext(DimmerPlaybackState.Playing);
                 }
                 else
                 {
-
+                    _mainSource.Pause();
+                    _mixer.Pause();
+                    _watch.Stop();
                     _playbackState.OnNext(DimmerPlaybackState.PausedUser);
                 }
             }
 
             // 7. Restore ambience if active
-            if (!string.IsNullOrEmpty(_ambienceFilePath) && _mixer != null)
-            {
-                _ambienceSource = new FileSource(_ambienceFilePath)
-                {
-                    Volume = (float)_ambienceVolume,
-                    Loop = true
-                };
-                _mixer.AddSource(_ambienceSource);
-                if (_isAmbienceEnabled && IsPlaying)
-                    _ambienceSource.Play();
-            }
+            //if (!string.IsNullOrEmpty(_ambienceFilePath) && _mixer != null)
+            //{
+            //    _ambienceSource = new FileSource(_ambienceFilePath)
+            //    {
+            //        Volume = (float)_ambienceVolume,
+            //        Loop = true
+            //    };
+            //    _mixer.AddSource(_ambienceSource);
+            //    if (_isAmbienceEnabled && IsPlaying)
+            //        _ambienceSource.Play();
+            //}
 
-            if (wasVisualizerActive && _mixer != null)
-                StartVisualizerInternal(_visualizerFftSize);
+            //if (wasVisualizerActive && _mixer != null)
+            //    StartVisualizerInternal(_visualizerFftSize);
         }
         catch (Exception ex)
         {
