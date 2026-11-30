@@ -4,6 +4,7 @@ global using DevExpress.Maui.Core;
 global using Dimmer.Data.Models.LyricsModels;
 global using Font = Microsoft.Maui.Font;
 using Dimmer.ViewModel.StatsVMs;
+using MongoDB.Bson;
 
 
 namespace Dimmer.Views.SingleSong;
@@ -31,7 +32,7 @@ public partial class DetailsOverview : ContentPage
         base.OnAppearing();
         if (MyViewModel.SelectedSong is null) return;
         BindingContext = MyViewModel.SelectedSong;
-
+        StatsScrollView.BindingContext = StatsViewModel;
         //StatsSectionPreview.BindingContext = StatsViewModel;
 
         ConcernedSong = MyViewModel.SelectedSong!;
@@ -40,10 +41,26 @@ public partial class DetailsOverview : ContentPage
 
             //_ = StatsViewModel.LoadSongStatsAsync(MyViewModel.SelectedSong);
             _ = LastFMViewModel.LoadSelectedSongLastFMData();
+        
+            
         });
-        StatsViewModel.LoadSong(MyViewModel.SelectedSong.Id);
+        if (OverViewTabview.SelectedItemIndex == 1)
+        {
+            EnsureStatsLoadedForCurrentSong();
+        }
+
+    }
+    private void EnsureStatsLoadedForCurrentSong()
+    {
+        if (ConcernedSong is null) return;
+        if (_loadedStatsSongId == ConcernedSong.Id) return;
+
+        _loadedStatsSongId = ConcernedSong.Id;
+        // Call directly on UI thread — SongStatsService handles the background offload safely
+        StatsViewModel.LoadSong(ConcernedSong.Id);
     }
 
+    private ObjectId? _loadedStatsSongId;
     protected override void OnDisappearing()
     {
         MyViewModel.CleanLyricsSearchProps();
@@ -55,11 +72,7 @@ public partial class DetailsOverview : ContentPage
    
 
 
-    private void StatisticsStackLayout_Loaded(object sender, EventArgs e)
-    {
-        DXStackLayout dXScroll =(DXStackLayout)sender;
-        dXScroll.BindingContext = StatsViewModel;
-    }
+
 
     private void Label_Loaded(object sender, EventArgs e)
     {
@@ -139,32 +152,7 @@ public partial class DetailsOverview : ContentPage
 
    
 
-    private void ListPerfectPairings_Loaded(object sender, EventArgs e)
-    {
-        StatsViewModel?.WhenPropertyChanged(nameof(StatsViewModel.ListPerfectPairings), v => StatsViewModel?.ListPerfectPairings)
-            .Subscribe(insight =>
-            {
-                //ListPerfectPairings.ItemsSource = insight;
-            });
-    }
 
-    private void ListMonthlyTrend_Loaded(object sender, EventArgs e)
-    {
-        StatsViewModel?.WhenPropertyChanged(nameof(StatsViewModel.ListMonthlyTrend), v => StatsViewModel?.ListMonthlyTrend)
-            .Subscribe(insight =>
-            {
-                //ListMonthlyTrend.ItemsSource = insight;
-            });
-    }
-
-    private void ListWeeklyTrend_Loaded(object sender, EventArgs e)
-    {
-        StatsViewModel?.WhenPropertyChanged(nameof(StatsViewModel.ListWeeklyTrend), v => StatsViewModel?.ListWeeklyTrend)
-            .Subscribe(insight =>
-            {
-                //ListWeeklyTrend.ItemsSource = insight;
-            });
-    }
 
     private async void AddLyrics_Clicked(object sender, EventArgs e)
     {
@@ -175,5 +163,21 @@ public partial class DetailsOverview : ContentPage
 
             await popup.ShowAsync();
         }
+    }
+
+    private void TabView_PropertyChanged(object sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName == nameof(TabView.SelectedItemIndex))
+        {
+            if (OverViewTabview.SelectedItemIndex == 1)
+            {
+                EnsureStatsLoadedForCurrentSong();
+            }
+        }
+    }
+
+    private async void PlaySong_Clicked(object sender, EventArgs e)
+    {
+        await MyViewModel.PlaySongAsync(MyViewModel.SelectedSong, CurrentPage.SingleSongPage);
     }
 }

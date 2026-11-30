@@ -10,8 +10,7 @@
     xmlns:vm="clr-namespace:Dimmer.ViewModels"
     Title="Remote Device View Page"
     x:DataType="globalVM:SessionManagementViewModel"
-    Shell.ForegroundColor="DarkSlateBlue"
-    >
+    Shell.ForegroundColor="DarkSlateBlue">
     <Grid>
         <Grid.RowDefinitions>
             <RowDefinition Height="auto" />
@@ -22,19 +21,16 @@
                 <dx:DXButton
                     x:Name="GetAllSongs"
                     Clicked="GetAllSongs_Click"
-                    Content="Get All Songs"
-                    />
+                    Content="Get All Songs" />
                 <dx:DXButton
                     x:Name="GetPlayBackQueue"
                     Clicked="GetPlayBackQueue_Click"
-                    Content="Get Current Queue"
-                    />
+                    Content="Get Current Queue" />
                 <dx:DXButton
                     x:Name="GetFavs"
                     AutomationId="GetFavs"
                     Clicked="GetFavs_Click"
-                    Content="Get Favorites"
-                    />
+                    Content="Get Favorites" />
 
             </dx:DXStackLayout>
         </dx:DXStackLayout>
@@ -42,7 +38,6 @@
         <dx:DataGridView
             Grid.Row="1"
             AutoGenerateColumnsMode="Auto"
-            ItemsSource="{Binding FavSongs}"
-            />
+            ItemsSource="{Binding FavSongs}" />
     </Grid>
 </ContentPage>

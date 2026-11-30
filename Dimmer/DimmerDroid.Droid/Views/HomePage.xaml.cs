@@ -188,7 +188,11 @@ public partial class HomePage : ContentPage
         MyViewModel.SelectedSong = song;
         MyViewModel.RefreshCurrentDominantAndContrastingColor(song);
         BtmBarMainExpander.Commands.Expand.Execute(null);
-        
+
+        if (string.IsNullOrWhiteSpace(MyViewModel.CurrentPlayingSongView.TitleDurationKey))
+        {
+            NowPlayingBtmExpander.SetIsExpanded(false, true);
+        }
 
         BtmBarExpander.Commands.Expand.Execute(null);
     }
@@ -711,17 +715,17 @@ public partial class HomePage : ContentPage
 
     private async void SelectedSongArtistBtn_Clicked(object sender, EventArgs e)
     {
-        //BtmBarExpander.Commands.Collapse.Execute(null);
-        //if(MyViewModel.SelectedSong?.ArtistToSong.Count >1)
-        //{
-        //    ArtistsMgtBtmSheet.Show();
-        //}
-        //else
-        //{
-        //    MyViewModel.SetSelectedArtist(MyViewModel.SelectedSong.Artist);
+        BtmBarExpander.Commands.Collapse.Execute(null);
+        if (MyViewModel.SelectedSong?.ArtistToSong.Count > 1)
+        {
+            ArtistsMgtBtmSheet.Show();
+        }
+        else
+        {
+            MyViewModel.SetSelectedArtist(MyViewModel.SelectedSong.Artist);
 
-        //    await  Shell.Current.GoToAsync(nameof(ArtistPage));
-        //}
+            await Shell.Current.GoToAsync(nameof(ArtistPage));
+        }
     }
 
     private async void GoToSelectedSongAlbumPage_Clicked(object sender, EventArgs e)
@@ -1037,7 +1041,15 @@ public partial class HomePage : ContentPage
         HapticFeedback.Default.Perform(HapticFeedbackType.Click);
         SongsCV.ScrollTo(songHandle, DevExpress.Maui.Core.DXScrollToPosition.Start);
         MainPageGooeyBtn.IsOpen = false;
+
+        var snackMsg = $"Scrolled to {MyViewModel.CurrentPlayingSongView.Title}";
+
+        CommunityToolkit.Maui.Alerts.Toast msgToast = new CommunityToolkit.Maui.Alerts.Toast() { Text = snackMsg, Duration = CommunityToolkit.Maui.Core.ToastDuration.Short };
+
+
+        msgToast.Show();
     }
+
 
     private void MainFab_Clicked(object sender, TouchEventArgs e)
     {
@@ -1061,8 +1073,8 @@ public partial class HomePage : ContentPage
 
     private void ShowSortBtmSheet_Clicked(object sender, TouchEventArgs e)
     {
-        //FilterSortBottomSheet.Show();
-        //FilterSortChoiceChipGroup.Chips[1].IsSelected = true;
+        FilterSortBottomSheet.Show();
+        FilterSortChoiceChipGroup.Chips[1].IsSelected = true;
         MainPageGooeyBtn.IsOpen = false;
     }
 

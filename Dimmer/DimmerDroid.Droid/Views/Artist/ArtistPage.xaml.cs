@@ -3,6 +3,7 @@
 using DevExpress.Maui.DataGrid;
 using Dimmer.Hoarder;
 using Dimmer.ViewModel.StatsVMs;
+using MongoDB.Bson;
 
 namespace Dimmer.Views.Artist;
 
@@ -28,15 +29,38 @@ public partial class ArtistPage : ContentPage
         await MylastFMViewModel.LoadArtistLastFMDataAsync(MyViewModel.SelectedArtist);
     }
 
-    protected async override void OnAppearing()
+
+    protected override void OnAppearing()
     {
-        BindingContext = MyViewModel.SelectedArtist;
         base.OnAppearing();
+        if (MyViewModel.SelectedArtist is null) return;
 
-
-        //StatsVM.LoadArtist(MyViewModel.SelectedArtist.Id);
-
+        BindingContext = MyViewModel.SelectedArtist;
+        AnalyticsTab.BindingContext = StatsVM;
+        if (ArtistTabView.SelectedItemIndex == 2)
+        {
+            EnsureArtistStatsLoaded();
+        }
     }
+    private ObjectId? _loadedArtistStatsId;
+    private void ArtistTabView_PropertyChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName == nameof(TabView.SelectedItemIndex) &&
+            ArtistTabView.SelectedItemIndex == 2)
+        {
+            EnsureArtistStatsLoaded();
+        }
+    }
+
+    private void EnsureArtistStatsLoaded()
+    {
+        var artist = MyViewModel.SelectedArtist;
+        if (artist is null || _loadedArtistStatsId == artist.Id) return;
+
+        _loadedArtistStatsId = artist.Id;
+        StatsVM.LoadArtist(artist.Id);
+    }
+
 
     private void ExportEvt_Tap(object sender, HandledEventArgs e)
     {
@@ -96,14 +120,42 @@ public partial class ArtistPage : ContentPage
     {
         
     }
-
-    private void PlayAllArtistSongs_Clicked(object sender, EventArgs e)
+    
+    private async void PlayAllArtistSongs_Clicked(object sender, EventArgs e)
     {
+        var songs = MyViewModel.SelectedArtist?.SongsByArtist;
+        if (songs is null || songs.Count == 0) return;
 
+        await MyViewModel.PlaySongAsync(songs[0], CurrentPage.SingleArtistPage, songs);
     }
 
-    private void PlayTrack_Clicked(object sender, EventArgs e)
+    private async void PlayTrack_Clicked(object sender, EventArgs e)
     {
+        if (sender is not DXButton btn || btn.CommandParameter is not SongModelView song) return;
 
+        var songs = MyViewModel.SelectedArtist?.SongsByArtist;
+        await MyViewModel.PlaySongAsync(song, CurrentPage.SingleArtistPage, songs);
     }
+
+    
+    private async void AlbumsCV_TapConfirmed(object sender, DevExpress.Maui.CollectionView.CollectionViewGestureEventArgs e)
+    {
+        AlbumModelView? alb = e.Item as AlbumModelView;
+        if (alb is not null)
+        {
+            MyViewModel.SetSelectedAlbum(alb);
+            await Shell.Current.GoToAsync(nameof(AlbumPage),true);
+        }
+    }
+
+    private async void SongCV_TapConfirmed(object sender, DevExpress.Maui.CollectionView.CollectionViewGestureEventArgs e)
+    {
+        SongModelView? song = e.Item as SongModelView;
+        if (song is not null)
+        {
+            MyViewModel.SelectedSong = song;
+            await Shell.Current.GoToAsync(nameof(DetailsOverview), true);
+        }
+    }
+
 }

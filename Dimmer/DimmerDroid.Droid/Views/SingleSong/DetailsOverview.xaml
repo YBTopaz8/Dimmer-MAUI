@@ -1,18 +1,14 @@
 <?xml version="1.0" encoding="utf-8" ?>
 <ContentPage
-    x:Name="myPage"
     x:Class="Dimmer.Views.SingleSong.DetailsOverview"
     xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
     xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
     xmlns:conv="clr-namespace:Dimmer.Utilities.TypeConverters;assembly=Dimmer"
     xmlns:dx="http://schemas.devexpress.com/maui"
-    xmlns:globalVM="clr-namespace:Dimmer.ViewModel;assembly=Dimmer"
-    xmlns:local="clr-namespace:Dimmer.Views.CustomViews"
-    xmlns:lyrModels="clr-namespace:Dimmer.Data.Models.LyricsModels;assembly=Dimmer"
     xmlns:models="clr-namespace:Dimmer.Data.ModelView;assembly=Dimmer"
     xmlns:statsModels="clr-namespace:Dimmer.Charts;assembly=Dimmer"
     xmlns:statsVM="clr-namespace:Dimmer.ViewModel.StatsVMs;assembly=Dimmer"
-    xmlns:vm="clr-namespace:Dimmer.ViewModels"
+    x:Name="myPage"
     Padding="5"
     x:DataType="models:SongModelView"
     BackgroundColor="{AppThemeBinding Dark=#121216,
@@ -21,18 +17,16 @@
 
     <ContentPage.Resources>
         <ResourceDictionary>
-
             <conv:BoolToInverseConverter x:Key="BoolToInverseConverter" />
         </ResourceDictionary>
     </ContentPage.Resources>
+
     <Grid
         Padding="14,12,14,0"
         RowDefinitions="Auto,*"
         RowSpacing="10">
 
-        <!--  ==========================================================  -->
-        <!--  1. HERO HEADER (Cover Art + Title + Quick Actions)  -->
-        <!--  ==========================================================  -->
+        <!--  ==================== 1. HERO HEADER ====================  -->
         <dx:DXBorder
             Grid.Row="0"
             Padding="14"
@@ -44,101 +38,115 @@
             CornerRadius="20">
 
             <Grid
-                ColumnDefinitions="110,*"
+                ColumnDefinitions="108,*"
                 ColumnSpacing="14"
                 VerticalOptions="Center">
-                <!--  Cover Art with Rounded Corners  -->
                 <dx:DXBorder
                     Grid.Column="0"
                     BorderColor="{AppThemeBinding Dark=#333344,
                                                   Light=#DDDDDD}"
                     BorderThickness="1"
                     CornerRadius="16"
-                    HeightRequest="110"
-                    WidthRequest="110">
+                    HeightRequest="108"
+                    WidthRequest="108">
                     <dx:DXImage Aspect="AspectFill" Source="{Binding CoverImagePath}" />
                 </dx:DXBorder>
 
-                <!--  Track Details & Badges  -->
                 <VerticalStackLayout
                     Grid.Column="1"
                     Spacing="4"
                     VerticalOptions="Center">
                     <Label
                         FontAttributes="Bold"
-                        FontSize="19"
+                        FontSize="18"
                         LineBreakMode="TailTruncation"
                         MaxLines="2"
                         Text="{Binding Title}"
                         TextColor="{AppThemeBinding Dark=White,
                                                     Light=Black}" />
 
-                    <!--  Artist Name Chip  -->
-                    <Label
-                        FontAttributes="Bold"
-                        FontSize="14"
-                        LineBreakMode="TailTruncation"
+                    <!--  Clickable Artist Chip  -->
+                    <dx:Chip
+                        Padding="6,2"
+                        BorderThickness="0"
+                        HorizontalOptions="Start"
+                        Tap="ArtistNamesChip_Tap"
                         Text="{Binding OtherArtistsName}"
                         TextColor="DarkSlateBlue" />
 
-                    <!--  Album & Year  -->
-                    <HorizontalStackLayout Opacity="0.75" Spacing="6">
-                        <Label
-                            FontSize="12"
-                            LineBreakMode="TailTruncation"
+                    <!--  Clickable Album Chip + Release Year  -->
+                    <HorizontalStackLayout Spacing="6" VerticalOptions="Center">
+                        <dx:Chip
+                            Padding="6,2"
+                            BorderThickness="0"
+                            Tap="AlbumChip_Tap"
+                            TapCommandParameter="{Binding Album}"
                             Text="{Binding AlbumName}" />
                         <Label
-                            FontSize="10"
-                            Text="•"
+                            FontSize="12"
+                            Opacity="0.7"
+                            Text="{Binding ReleaseYear}"
                             VerticalOptions="Center" />
-                        <Label FontSize="12" Text="{Binding ReleaseYear}" />
                     </HorizontalStackLayout>
 
-                    <!--  Stat Pills (Plays & Completion)  -->
+                    <!--  Stat Pills + Play Action  -->
                     <HorizontalStackLayout Margin="0,4,0,0" Spacing="8">
+                        <dx:DXButton
+                            BackgroundColor="DarkSlateBlue"
+                            Clicked="PlaySong_Clicked"
+                            Content="Play"
+                            CornerRadius="12"
+                            FontSize="11"
+                            HeightRequest="28"
+                            Icon="play.png"
+                            ShowIcon="True"
+                            TextColor="White" />
+
                         <dx:DXBorder
-                            Padding="8,2"
+                            Padding="8,4"
                             BackgroundColor="{AppThemeBinding Dark=#2A2A3E,
                                                               Light=#EFEFF8}"
                             CornerRadius="8">
                             <Label
                                 FontAttributes="Bold"
                                 FontSize="11"
-                                Text="{Binding PlayCompletedCount, StringFormat='▶ {0} dims'}"
-                                TextColor="DarkSlateBlue" />
+                                Text="{Binding PlayCompletedCount, StringFormat='▶ {0}'}"
+                                TextColor="DarkSlateBlue"
+                                VerticalOptions="Center" />
                         </dx:DXBorder>
 
                         <dx:DXBorder
-                            Padding="8,2"
+                            Padding="8,4"
                             BackgroundColor="{AppThemeBinding Dark=#2A2A3E,
                                                               Light=#EFEFF8}"
                             CornerRadius="8">
                             <Label
                                 FontSize="11"
                                 Text="{Binding DurationFormatted}"
-                                TextColor="{AppThemeBinding Dark=White,
-                                                            Light=Black}" />
+                                VerticalOptions="Center" />
                         </dx:DXBorder>
                     </HorizontalStackLayout>
                 </VerticalStackLayout>
             </Grid>
         </dx:DXBorder>
 
-        <!--  ==========================================================  -->
-        <!--  2. HIGH-PERFORMANCE SEGMENTED TAB VIEW  -->
-        <!--  ==========================================================  -->
+        <!--  ==================== 2. SEGMENTED TAB VIEW ====================  -->
         <dx:TabView
+            x:Name="OverViewTabview"
             Grid.Row="1"
             BackgroundColor="Transparent"
             HeaderPanelPosition="Top"
             ItemHeaderTextColor="{AppThemeBinding Dark=#888888,
                                                   Light=#666666}"
+            PropertyChanged="TabView_PropertyChanged"
             SelectedItemHeaderTextColor="DarkSlateBlue">
 
-            <!--  TAB 1: TECH INFO & AUDIO SPECS  -->
+            <!--  TAB 1: AUDIO SPECS, METADATA & NOTES  -->
             <dx:TabViewItem HeaderText="Audio Specs">
                 <dx:DXScrollView Margin="0,10,0,0">
-                    <VerticalStackLayout Spacing="10">
+                    <VerticalStackLayout Padding="0,0,0,24" Spacing="12">
+
+                        <!--  Audio Technical Card  -->
                         <dx:DXBorder
                             Padding="16"
                             BackgroundColor="{AppThemeBinding Dark=#1A1A24,
@@ -147,11 +155,11 @@
                                                           Light=#EAEAEA}"
                             BorderThickness="1"
                             CornerRadius="16">
-
                             <Grid
                                 ColumnDefinitions="*,*"
-                                RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto"
-                                RowSpacing="12">
+                                RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto"
+                                RowSpacing="10">
+
                                 <Label
                                     Grid.Row="0"
                                     Grid.Column="0"
@@ -180,50 +188,149 @@
                                     Grid.Row="2"
                                     Grid.Column="0"
                                     Opacity="0.6"
-                                    Text="Format" />
+                                    Text="Bit Depth / Channels" />
                                 <Label
                                     Grid.Row="2"
+                                    Grid.Column="1"
+                                    FontAttributes="Bold"
+                                    HorizontalOptions="End"
+                                    Text="{Binding BitDepth, StringFormat='{0}-bit'}" />
+
+                                <Label
+                                    Grid.Row="3"
+                                    Grid.Column="0"
+                                    Opacity="0.6"
+                                    Text="Format" />
+                                <Label
+                                    Grid.Row="3"
                                     Grid.Column="1"
                                     FontAttributes="Bold"
                                     HorizontalOptions="End"
                                     Text="{Binding FileFormat}" />
 
                                 <Label
-                                    Grid.Row="3"
+                                    Grid.Row="4"
+                                    Grid.Column="0"
+                                    Opacity="0.6"
+                                    Text="Encoder" />
+                                <Label
+                                    Grid.Row="4"
+                                    Grid.Column="1"
+                                    FontAttributes="Bold"
+                                    HorizontalOptions="End"
+                                    LineBreakMode="TailTruncation"
+                                    Text="{Binding Encoder, TargetNullValue='--'}" />
+
+                                <Label
+                                    Grid.Row="5"
+                                    Grid.Column="0"
+                                    Opacity="0.6"
+                                    Text="BPM" />
+                                <Label
+                                    Grid.Row="5"
+                                    Grid.Column="1"
+                                    FontAttributes="Bold"
+                                    HorizontalOptions="End"
+                                    Text="{Binding BPM, StringFormat='{0:F0}'}" />
+
+                                <Label
+                                    Grid.Row="6"
+                                    Grid.Column="0"
+                                    Opacity="0.6"
+                                    Text="Genre" />
+                                <Label
+                                    Grid.Row="6"
+                                    Grid.Column="1"
+                                    FontAttributes="Bold"
+                                    HorizontalOptions="End"
+                                    Text="{Binding GenreName}" />
+
+                                <Label
+                                    Grid.Row="7"
+                                    Grid.Column="0"
+                                    Opacity="0.6"
+                                    Text="Composer" />
+                                <Label
+                                    Grid.Row="7"
+                                    Grid.Column="1"
+                                    FontAttributes="Bold"
+                                    HorizontalOptions="End"
+                                    LineBreakMode="TailTruncation"
+                                    Text="{Binding Composer, TargetNullValue='--'}" />
+
+                                <Label
+                                    Grid.Row="8"
                                     Grid.Column="0"
                                     Opacity="0.6"
                                     Text="Track / Disc" />
                                 <Label
-                                    Grid.Row="3"
+                                    Grid.Row="8"
                                     Grid.Column="1"
                                     FontAttributes="Bold"
                                     HorizontalOptions="End"
                                     Text="{Binding TrackNumber, StringFormat='Trk {0}'}" />
 
                                 <Label
-                                    Grid.Row="4"
+                                    Grid.Row="9"
                                     Grid.Column="0"
                                     Opacity="0.6"
-                                    Text="File Size" />
+                                    Text="File Size (bytes)" />
                                 <Label
-                                    Grid.Row="4"
+                                    Grid.Row="9"
                                     Grid.Column="1"
                                     FontAttributes="Bold"
                                     HorizontalOptions="End"
-                                    Text="{Binding FileSize, StringFormat='{0:F2} MB'}" />
+                                    Text="{Binding FileSize, StringFormat='{0:N0} B'}" />
 
                                 <Label
-                                    Grid.Row="5"
+                                    Grid.Row="10"
                                     Grid.Column="0"
                                     Opacity="0.6"
                                     Text="Date Added" />
                                 <Label
-                                    Grid.Row="5"
+                                    Grid.Row="10"
                                     Grid.Column="1"
                                     FontAttributes="Bold"
                                     HorizontalOptions="End"
                                     Text="{Binding DateCreated, StringFormat='{0:MMM dd, yyyy}'}" />
                             </Grid>
+                        </dx:DXBorder>
+
+                        <!--  User Notes Card  -->
+                        <dx:DXBorder
+                            Padding="14"
+                            BackgroundColor="{AppThemeBinding Dark=#1A1A24,
+                                                              Light=#FFFFFF}"
+                            BorderColor="{AppThemeBinding Dark=#262636,
+                                                          Light=#EAEAEA}"
+                            BorderThickness="1"
+                            CornerRadius="14">
+                            <VerticalStackLayout Spacing="6">
+                                <Label
+                                    FontAttributes="Bold"
+                                    FontSize="12"
+                                    Text="SONG NOTES"
+                                    TextColor="DarkSlateBlue" />
+                                <VerticalStackLayout BindableLayout.ItemsSource="{Binding UserNoteAggregatedCol}" Spacing="6">
+                                    <BindableLayout.ItemTemplate>
+                                        <DataTemplate x:DataType="models:UserNoteModelView">
+                                            <dx:DXBorder
+                                                Padding="10"
+                                                BackgroundColor="{AppThemeBinding Dark=#242434,
+                                                                                  Light=#F2F2FA}"
+                                                CornerRadius="10">
+                                                <VerticalStackLayout Spacing="2">
+                                                    <Label FontSize="13" Text="{Binding UserMessageText}" />
+                                                    <Label
+                                                        FontSize="10"
+                                                        Opacity="0.55"
+                                                        Text="{Binding CreatedAt, StringFormat='{0:MMM d, yyyy}'}" />
+                                                </VerticalStackLayout>
+                                            </dx:DXBorder>
+                                        </DataTemplate>
+                                    </BindableLayout.ItemTemplate>
+                                </VerticalStackLayout>
+                            </VerticalStackLayout>
                         </dx:DXBorder>
 
                         <!--  File Path Card  -->
@@ -250,21 +357,627 @@
                 </dx:DXScrollView>
             </dx:TabViewItem>
 
-            <!--  TAB 2: ANALYTICS & TRENDS  -->
+            <!--  TAB 2: ANALYTICS & TRENDS (LAZY LOADED, ALL 25 METRICS)  -->
             <dx:TabViewItem HeaderText="Analytics">
                 <dx:DXScrollView x:Name="StatsScrollView" Margin="0,10,0,0">
-                    <VerticalStackLayout Padding="0,0,0,20" Spacing="14">
+                    <VerticalStackLayout
+                        Padding="0,0,0,28"
+                        x:DataType="statsVM:SongStatsViewModel"
+                        Spacing="16">
 
-                        <!--  Weekly Trends Carousel  -->
+                        <HorizontalStackLayout
+                            HorizontalOptions="Center"
+                            IsVisible="{Binding IsLoading}"
+                            Spacing="8">
+                            <ActivityIndicator
+                                HeightRequest="18"
+                                IsRunning="{Binding IsLoading}"
+                                WidthRequest="18"
+                                Color="DarkSlateBlue" />
+                            <Label
+                                FontSize="12"
+                                Opacity="0.7"
+                                Text="Crunching song analytics..."
+                                VerticalOptions="Center" />
+                        </HorizontalStackLayout>
+
+                        <!--  1. HERO KPIs (4 CARDS)  -->
+                        <Grid
+                            ColumnDefinitions="*,*"
+                            ColumnSpacing="10"
+                            RowDefinitions="Auto,Auto"
+                            RowSpacing="10">
+                            <dx:DXBorder
+                                Grid.Row="0"
+                                Grid.Column="0"
+                                Padding="14"
+                                BackgroundColor="{AppThemeBinding Dark=#1A1A24,
+                                                                  Light=#FFFFFF}"
+                                BorderColor="#446A5ACD"
+                                BorderThickness="1"
+                                CornerRadius="16">
+                                <VerticalStackLayout Spacing="2">
+                                    <Label
+                                        FontSize="11"
+                                        Opacity="0.65"
+                                        Text="{Binding TextTotalTime.Title, TargetNullValue='Total Time'}" />
+                                    <Label
+                                        FontAttributes="Bold"
+                                        FontSize="20"
+                                        Text="{Binding TextTotalTime.Value, TargetNullValue='--'}"
+                                        TextColor="DarkSlateBlue" />
+                                    <Label
+                                        FontSize="10"
+                                        Opacity="0.6"
+                                        Text="{Binding TextTotalTime.Subtitle}" />
+                                </VerticalStackLayout>
+                            </dx:DXBorder>
+
+                            <dx:DXBorder
+                                Grid.Row="0"
+                                Grid.Column="1"
+                                Padding="14"
+                                BackgroundColor="{AppThemeBinding Dark=#1A1A24,
+                                                                  Light=#FFFFFF}"
+                                BorderColor="#446A5ACD"
+                                BorderThickness="1"
+                                CornerRadius="16">
+                                <VerticalStackLayout Spacing="2">
+                                    <Label
+                                        FontSize="11"
+                                        Opacity="0.65"
+                                        Text="{Binding TextCompletionRate.Title, TargetNullValue='Completion Rate'}" />
+                                    <Label
+                                        FontAttributes="Bold"
+                                        FontSize="20"
+                                        Text="{Binding TextCompletionRate.Value, TargetNullValue='--'}"
+                                        TextColor="#4CAF50" />
+                                    <Label
+                                        FontSize="10"
+                                        Opacity="0.6"
+                                        Text="{Binding TextAvgListenDuration.Value, StringFormat='Avg listen: {0}'}" />
+                                </VerticalStackLayout>
+                            </dx:DXBorder>
+
+                            <dx:DXBorder
+                                Grid.Row="1"
+                                Grid.Column="0"
+                                Padding="14"
+                                BackgroundColor="{AppThemeBinding Dark=#1A1A24,
+                                                                  Light=#FFFFFF}"
+                                BorderColor="{AppThemeBinding Dark=#262636,
+                                                              Light=#EAEAEA}"
+                                BorderThickness="1"
+                                CornerRadius="16">
+                                <VerticalStackLayout Spacing="2">
+                                    <Label
+                                        FontSize="11"
+                                        Opacity="0.65"
+                                        Text="{Binding TextLifespan.Title, TargetNullValue='Lifespan'}" />
+                                    <Label
+                                        FontAttributes="Bold"
+                                        FontSize="17"
+                                        Text="{Binding TextLifespan.Value, TargetNullValue='--'}" />
+                                    <Label
+                                        FontSize="10"
+                                        Opacity="0.6"
+                                        Text="{Binding TextLifespan.Subtitle}" />
+                                </VerticalStackLayout>
+                            </dx:DXBorder>
+
+                            <dx:DXBorder
+                                Grid.Row="1"
+                                Grid.Column="1"
+                                Padding="14"
+                                BackgroundColor="{AppThemeBinding Dark=#1A1A24,
+                                                                  Light=#FFFFFF}"
+                                BorderColor="{AppThemeBinding Dark=#262636,
+                                                              Light=#EAEAEA}"
+                                BorderThickness="1"
+                                CornerRadius="16">
+                                <VerticalStackLayout Spacing="2">
+                                    <Label
+                                        FontSize="11"
+                                        Opacity="0.65"
+                                        Text="{Binding TextNextMilestone.Title, TargetNullValue='Next Milestone'}" />
+                                    <Label
+                                        FontAttributes="Bold"
+                                        FontSize="17"
+                                        Text="{Binding TextNextMilestone.Value, TargetNullValue='--'}"
+                                        TextColor="Orange" />
+                                    <Label
+                                        FontSize="10"
+                                        Opacity="0.6"
+                                        Text="{Binding TextNextMilestone.Subtitle}" />
+                                </VerticalStackLayout>
+                            </dx:DXBorder>
+                        </Grid>
+
+                        <!--  2. INTERACTION SIGNATURE (RADAR + PLAY/SKIP RATIO)  -->
                         <Label
                             FontAttributes="Bold"
-                            FontSize="13"
+                            FontSize="12"
+                            Text="INTERACTION SIGNATURE"
+                            TextColor="DarkSlateBlue" />
+                        <dx:DXBorder
+                            Padding="14"
+                            BackgroundColor="{AppThemeBinding Dark=#1A1A24,
+                                                              Light=#FFFFFF}"
+                            BorderColor="{AppThemeBinding Dark=#262636,
+                                                          Light=#EAEAEA}"
+                            BorderThickness="1"
+                            CornerRadius="16">
+                            <VerticalStackLayout Spacing="10">
+                                <FlexLayout
+                                    BindableLayout.ItemsSource="{Binding ListActionRadar}"
+                                    JustifyContent="SpaceBetween"
+                                    Wrap="Wrap">
+                                    <BindableLayout.ItemTemplate>
+                                        <DataTemplate x:DataType="statsModels:ChartPoint">
+                                            <VerticalStackLayout
+                                                Margin="4"
+                                                HorizontalOptions="Center"
+                                                WidthRequest="72">
+                                                <Label
+                                                    FontAttributes="Bold"
+                                                    FontSize="18"
+                                                    HorizontalOptions="Center"
+                                                    Text="{Binding YValue}" />
+                                                <Label
+                                                    FontSize="11"
+                                                    HorizontalOptions="Center"
+                                                    Opacity="0.65"
+                                                    Text="{Binding Label}" />
+                                            </VerticalStackLayout>
+                                        </DataTemplate>
+                                    </BindableLayout.ItemTemplate>
+                                </FlexLayout>
+
+                                <BoxView
+                                    HeightRequest="1"
+                                    Opacity="0.1"
+                                    Color="Gray" />
+
+                                <HorizontalStackLayout BindableLayout.ItemsSource="{Binding ListPlaySkipRatio}" Spacing="16">
+                                    <BindableLayout.ItemTemplate>
+                                        <DataTemplate x:DataType="statsModels:ChartPoint">
+                                            <HorizontalStackLayout Spacing="6">
+                                                <BoxView
+                                                    CornerRadius="4"
+                                                    HeightRequest="8"
+                                                    VerticalOptions="Center"
+                                                    WidthRequest="8"
+                                                    Color="DarkSlateBlue" />
+                                                <Label
+                                                    FontSize="12"
+                                                    Opacity="0.75"
+                                                    Text="{Binding Label}" />
+                                                <Label
+                                                    FontAttributes="Bold"
+                                                    FontSize="12"
+                                                    Text="{Binding YValue}" />
+                                            </HorizontalStackLayout>
+                                        </DataTemplate>
+                                    </BindableLayout.ItemTemplate>
+                                </HorizontalStackLayout>
+                            </VerticalStackLayout>
+                        </dx:DXBorder>
+
+                        <!--  3. LISTENING DNA GRID  -->
+                        <Label
+                            FontAttributes="Bold"
+                            FontSize="12"
+                            Text="LISTENING DNA"
+                            TextColor="DarkSlateBlue" />
+                        <Grid
+                            ColumnDefinitions="*,*"
+                            ColumnSpacing="10"
+                            RowDefinitions="Auto,Auto,Auto,Auto"
+                            RowSpacing="10">
+                            <dx:DXBorder
+                                Grid.Row="0"
+                                Grid.Column="0"
+                                Padding="12"
+                                BackgroundColor="{AppThemeBinding Dark=#1A1A24,
+                                                                  Light=#FFFFFF}"
+                                BorderColor="{AppThemeBinding Dark=#262636,
+                                                              Light=#EAEAEA}"
+                                BorderThickness="1"
+                                CornerRadius="14">
+                                <VerticalStackLayout Spacing="2">
+                                    <Label
+                                        FontSize="11"
+                                        Opacity="0.6"
+                                        Text="Hour of Power" />
+                                    <Label
+                                        FontAttributes="Bold"
+                                        FontSize="16"
+                                        Text="{Binding TextHourOfPower.Value, TargetNullValue='--'}" />
+                                    <Label
+                                        FontSize="10"
+                                        Opacity="0.55"
+                                        Text="{Binding TextHourOfPower.Subtitle}" />
+                                </VerticalStackLayout>
+                            </dx:DXBorder>
+
+                            <dx:DXBorder
+                                Grid.Row="0"
+                                Grid.Column="1"
+                                Padding="12"
+                                BackgroundColor="{AppThemeBinding Dark=#1A1A24,
+                                                                  Light=#FFFFFF}"
+                                BorderColor="{AppThemeBinding Dark=#262636,
+                                                              Light=#EAEAEA}"
+                                BorderThickness="1"
+                                CornerRadius="14">
+                                <VerticalStackLayout Spacing="2">
+                                    <Label
+                                        FontSize="11"
+                                        Opacity="0.6"
+                                        Text="Time Bias" />
+                                    <Label
+                                        FontAttributes="Bold"
+                                        FontSize="15"
+                                        Text="{Binding TextTimeBias.Value, TargetNullValue='--'}" />
+                                    <Label
+                                        FontSize="10"
+                                        Opacity="0.55"
+                                        Text="{Binding TextTimeBias.Subtitle}" />
+                                </VerticalStackLayout>
+                            </dx:DXBorder>
+
+                            <dx:DXBorder
+                                Grid.Row="1"
+                                Grid.Column="0"
+                                Padding="12"
+                                BackgroundColor="{AppThemeBinding Dark=#1A1A24,
+                                                                  Light=#FFFFFF}"
+                                BorderColor="{AppThemeBinding Dark=#262636,
+                                                              Light=#EAEAEA}"
+                                BorderThickness="1"
+                                CornerRadius="14">
+                                <VerticalStackLayout Spacing="2">
+                                    <Label
+                                        FontSize="11"
+                                        Opacity="0.6"
+                                        Text="Seasonal Vibe" />
+                                    <Label
+                                        FontAttributes="Bold"
+                                        FontSize="16"
+                                        Text="{Binding TextSeasonalVibe.Value, TargetNullValue='--'}" />
+                                    <Label
+                                        FontSize="10"
+                                        Opacity="0.55"
+                                        Text="{Binding TextSeasonalVibe.Subtitle}" />
+                                </VerticalStackLayout>
+                            </dx:DXBorder>
+
+                            <dx:DXBorder
+                                Grid.Row="1"
+                                Grid.Column="1"
+                                Padding="12"
+                                BackgroundColor="{AppThemeBinding Dark=#1A1A24,
+                                                                  Light=#FFFFFF}"
+                                BorderColor="{AppThemeBinding Dark=#262636,
+                                                              Light=#EAEAEA}"
+                                BorderThickness="1"
+                                CornerRadius="14">
+                                <VerticalStackLayout Spacing="2">
+                                    <Label
+                                        FontSize="11"
+                                        Opacity="0.6"
+                                        Text="Binge Factor" />
+                                    <Label
+                                        FontAttributes="Bold"
+                                        FontSize="15"
+                                        Text="{Binding TextBingeFactor.Value, TargetNullValue='--'}" />
+                                    <Label
+                                        FontSize="10"
+                                        Opacity="0.55"
+                                        Text="{Binding TextBingeFactor.Subtitle}" />
+                                </VerticalStackLayout>
+                            </dx:DXBorder>
+
+                            <dx:DXBorder
+                                Grid.Row="2"
+                                Grid.Column="0"
+                                Padding="12"
+                                BackgroundColor="{AppThemeBinding Dark=#1A1A24,
+                                                                  Light=#FFFFFF}"
+                                BorderColor="{AppThemeBinding Dark=#262636,
+                                                              Light=#EAEAEA}"
+                                BorderThickness="1"
+                                CornerRadius="14">
+                                <VerticalStackLayout Spacing="2">
+                                    <Label
+                                        FontSize="11"
+                                        Opacity="0.6"
+                                        Text="Repeat Offender" />
+                                    <Label
+                                        FontAttributes="Bold"
+                                        FontSize="16"
+                                        Text="{Binding TextRepeatOffender.Value, TargetNullValue='--'}" />
+                                    <Label
+                                        FontSize="10"
+                                        Opacity="0.55"
+                                        Text="{Binding TextRepeatOffender.Subtitle}" />
+                                </VerticalStackLayout>
+                            </dx:DXBorder>
+
+                            <dx:DXBorder
+                                Grid.Row="2"
+                                Grid.Column="1"
+                                Padding="12"
+                                BackgroundColor="{AppThemeBinding Dark=#1A1A24,
+                                                                  Light=#FFFFFF}"
+                                BorderColor="{AppThemeBinding Dark=#262636,
+                                                              Light=#EAEAEA}"
+                                BorderThickness="1"
+                                CornerRadius="14">
+                                <VerticalStackLayout Spacing="2">
+                                    <Label
+                                        FontSize="11"
+                                        Opacity="0.6"
+                                        Text="Max Play Streak" />
+                                    <Label
+                                        FontAttributes="Bold"
+                                        FontSize="16"
+                                        Text="{Binding TextPlayStreak.Value, TargetNullValue='--'}" />
+                                    <Label
+                                        FontSize="10"
+                                        Opacity="0.55"
+                                        Text="{Binding TextPlayStreak.Subtitle}" />
+                                </VerticalStackLayout>
+                            </dx:DXBorder>
+
+                            <dx:DXBorder
+                                Grid.Row="3"
+                                Grid.Column="0"
+                                Padding="12"
+                                BackgroundColor="{AppThemeBinding Dark=#1A1A24,
+                                                                  Light=#FFFFFF}"
+                                BorderColor="{AppThemeBinding Dark=#262636,
+                                                              Light=#EAEAEA}"
+                                BorderThickness="1"
+                                CornerRadius="14">
+                                <VerticalStackLayout Spacing="2">
+                                    <Label
+                                        FontSize="11"
+                                        Opacity="0.6"
+                                        Text="Eddington No." />
+                                    <Label
+                                        FontAttributes="Bold"
+                                        FontSize="18"
+                                        Text="{Binding TextEddingtonNumber.Value, TargetNullValue='--'}"
+                                        TextColor="DarkSlateBlue" />
+                                    <Label
+                                        FontSize="10"
+                                        LineBreakMode="WordWrap"
+                                        Opacity="0.55"
+                                        Text="{Binding TextEddingtonNumber.Subtitle}" />
+                                </VerticalStackLayout>
+                            </dx:DXBorder>
+
+                            <dx:DXBorder
+                                Grid.Row="3"
+                                Grid.Column="1"
+                                Padding="12"
+                                BackgroundColor="{AppThemeBinding Dark=#1A1A24,
+                                                                  Light=#FFFFFF}"
+                                BorderColor="{AppThemeBinding Dark=#262636,
+                                                              Light=#EAEAEA}"
+                                BorderThickness="1"
+                                CornerRadius="14">
+                                <VerticalStackLayout Spacing="2">
+                                    <Label
+                                        FontSize="11"
+                                        Opacity="0.6"
+                                        Text="Next-Song Predictability" />
+                                    <Label
+                                        FontAttributes="Bold"
+                                        FontSize="18"
+                                        Text="{Binding TextPredictability.Value, TargetNullValue='--'}" />
+                                    <Label
+                                        FontSize="10"
+                                        LineBreakMode="WordWrap"
+                                        Opacity="0.55"
+                                        Text="{Binding TextPredictability.Subtitle}" />
+                                </VerticalStackLayout>
+                            </dx:DXBorder>
+                        </Grid>
+
+                        <!--  4. PATIENCE, RESURRECTION & ANNIVERSARY  -->
+                        <dx:DXBorder
+                            Padding="14"
+                            BackgroundColor="{AppThemeBinding Dark=#1A1A24,
+                                                              Light=#FFFFFF}"
+                            BorderColor="{AppThemeBinding Dark=#262636,
+                                                          Light=#EAEAEA}"
+                            BorderThickness="1"
+                            CornerRadius="16">
+                            <Grid
+                                ColumnDefinitions="*,Auto"
+                                RowDefinitions="Auto,Auto,Auto,Auto"
+                                RowSpacing="10">
+                                <Label
+                                    Grid.Row="0"
+                                    Grid.Column="0"
+                                    Opacity="0.7"
+                                    Text="Avg Time-to-Skip" />
+                                <Label
+                                    Grid.Row="0"
+                                    Grid.Column="1"
+                                    FontAttributes="Bold"
+                                    Text="{Binding TextTimeToSkip.Value, TargetNullValue='--'}" />
+
+                                <Label
+                                    Grid.Row="1"
+                                    Grid.Column="0"
+                                    Opacity="0.7"
+                                    Text="Skip Patience Trend" />
+                                <Label
+                                    Grid.Row="1"
+                                    Grid.Column="1"
+                                    FontAttributes="Bold"
+                                    Text="{Binding TextSkipTrend.Value, TargetNullValue='--'}"
+                                    TextColor="Orange" />
+
+                                <Label
+                                    Grid.Row="2"
+                                    Grid.Column="0"
+                                    Opacity="0.7"
+                                    Text="Resurrection (Discovery → Peak)" />
+                                <Label
+                                    Grid.Row="2"
+                                    Grid.Column="1"
+                                    FontAttributes="Bold"
+                                    Text="{Binding TextResurrection.Value, TargetNullValue='--'}" />
+
+                                <Label
+                                    Grid.Row="3"
+                                    Grid.Column="0"
+                                    Opacity="0.7"
+                                    Text="Discovery Anniversary" />
+                                <Label
+                                    Grid.Row="3"
+                                    Grid.Column="1"
+                                    FontAttributes="Bold"
+                                    Text="{Binding TextDiscoveryAnniversary.Value, TargetNullValue='--'}"
+                                    TextColor="DarkSlateBlue" />
+                            </Grid>
+                        </dx:DXBorder>
+
+                        <!--  5. HEATMAPS  -->
+                        <Label
+                            FontAttributes="Bold"
+                            FontSize="12"
+                            Text="TIME OF DAY HEATMAP"
+                            TextColor="DarkSlateBlue" />
+                        <CollectionView
+                            HeightRequest="68"
+                            ItemsSource="{Binding ListTimeOfDayHeatmap}"
+                            SelectionMode="None">
+                            <CollectionView.ItemsLayout>
+                                <LinearItemsLayout ItemSpacing="6" Orientation="Horizontal" />
+                            </CollectionView.ItemsLayout>
+                            <CollectionView.ItemTemplate>
+                                <DataTemplate x:DataType="statsModels:ChartPoint">
+                                    <dx:DXBorder
+                                        Padding="10,6"
+                                        BackgroundColor="{AppThemeBinding Dark=#1A1A24,
+                                                                          Light=#FFFFFF}"
+                                        BorderColor="#446A5ACD"
+                                        BorderThickness="1"
+                                        CornerRadius="12"
+                                        WidthRequest="64">
+                                        <VerticalStackLayout HorizontalOptions="Center" VerticalOptions="Center">
+                                            <Label
+                                                FontAttributes="Bold"
+                                                FontSize="14"
+                                                HorizontalOptions="Center"
+                                                Text="{Binding YValue}"
+                                                TextColor="DarkSlateBlue" />
+                                            <Label
+                                                FontSize="10"
+                                                HorizontalOptions="Center"
+                                                Opacity="0.65"
+                                                Text="{Binding Label}" />
+                                        </VerticalStackLayout>
+                                    </dx:DXBorder>
+                                </DataTemplate>
+                            </CollectionView.ItemTemplate>
+                        </CollectionView>
+
+                        <Label
+                            FontAttributes="Bold"
+                            FontSize="12"
+                            Text="DAY OF WEEK DISTRIBUTION"
+                            TextColor="DarkSlateBlue" />
+                        <CollectionView
+                            HeightRequest="68"
+                            ItemsSource="{Binding ListDayOfWeekHeatmap}"
+                            SelectionMode="None">
+                            <CollectionView.ItemsLayout>
+                                <LinearItemsLayout ItemSpacing="6" Orientation="Horizontal" />
+                            </CollectionView.ItemsLayout>
+                            <CollectionView.ItemTemplate>
+                                <DataTemplate x:DataType="statsModels:ChartPoint">
+                                    <dx:DXBorder
+                                        Padding="10,6"
+                                        BackgroundColor="{AppThemeBinding Dark=#1A1A24,
+                                                                          Light=#FFFFFF}"
+                                        BorderColor="{AppThemeBinding Dark=#2A2A3A,
+                                                                      Light=#E0E0E0}"
+                                        BorderThickness="1"
+                                        CornerRadius="12"
+                                        WidthRequest="68">
+                                        <VerticalStackLayout HorizontalOptions="Center" VerticalOptions="Center">
+                                            <Label
+                                                FontAttributes="Bold"
+                                                FontSize="14"
+                                                HorizontalOptions="Center"
+                                                Text="{Binding YValue}" />
+                                            <Label
+                                                FontSize="10"
+                                                HorizontalOptions="Center"
+                                                Opacity="0.65"
+                                                Text="{Binding Label}" />
+                                        </VerticalStackLayout>
+                                    </dx:DXBorder>
+                                </DataTemplate>
+                            </CollectionView.ItemTemplate>
+                        </CollectionView>
+
+                        <Label
+                            FontAttributes="Bold"
+                            FontSize="12"
+                            Text="SKIP DROP-OFF TIMELINE"
+                            TextColor="DarkSlateBlue" />
+                        <CollectionView
+                            HeightRequest="68"
+                            ItemsSource="{Binding ListDropOffHeatmap}"
+                            SelectionMode="None">
+                            <CollectionView.ItemsLayout>
+                                <LinearItemsLayout ItemSpacing="6" Orientation="Horizontal" />
+                            </CollectionView.ItemsLayout>
+                            <CollectionView.ItemTemplate>
+                                <DataTemplate x:DataType="statsModels:ChartPoint">
+                                    <dx:DXBorder
+                                        Padding="10,6"
+                                        BackgroundColor="{AppThemeBinding Dark=#241A1C,
+                                                                          Light=#FFF5F5}"
+                                        BorderColor="#44FF5722"
+                                        BorderThickness="1"
+                                        CornerRadius="12"
+                                        WidthRequest="76">
+                                        <VerticalStackLayout HorizontalOptions="Center" VerticalOptions="Center">
+                                            <Label
+                                                FontAttributes="Bold"
+                                                FontSize="13"
+                                                HorizontalOptions="Center"
+                                                Text="{Binding YValue, StringFormat='{0} skips'}"
+                                                TextColor="#FF5722" />
+                                            <Label
+                                                FontSize="10"
+                                                HorizontalOptions="Center"
+                                                Opacity="0.7"
+                                                Text="{Binding Label, StringFormat='@ {0}'}" />
+                                        </VerticalStackLayout>
+                                    </dx:DXBorder>
+                                </DataTemplate>
+                            </CollectionView.ItemTemplate>
+                        </CollectionView>
+
+                        <!--  6. WEEKLY & MONTHLY TRENDS  -->
+                        <Label
+                            FontAttributes="Bold"
+                            FontSize="12"
                             Text="WEEKLY LISTENING TRENDS"
                             TextColor="DarkSlateBlue" />
                         <dx:DXCollectionView
-                            HeightRequest="120"
+                            HeightRequest="105"
                             ItemSpacing="10"
-                            ItemsSource="{Binding Source={RelativeSource AncestorType={x:Type ContentPage}}, Path=StatsViewModel.ListWeeklyTrend}"
+                            ItemsSource="{Binding ListWeeklyTrend}"
                             Orientation="Horizontal">
                             <dx:DXCollectionView.ItemTemplate>
                                 <DataTemplate x:DataType="statsModels:TrendStat">
@@ -296,16 +1009,56 @@
                             </dx:DXCollectionView.ItemTemplate>
                         </dx:DXCollectionView>
 
-                        <!--  Frequently Played Next Section  -->
                         <Label
                             FontAttributes="Bold"
-                            FontSize="13"
+                            FontSize="12"
+                            Text="MONTHLY LISTENING TRENDS"
+                            TextColor="DarkSlateBlue" />
+                        <dx:DXCollectionView
+                            HeightRequest="105"
+                            ItemSpacing="10"
+                            ItemsSource="{Binding ListMonthlyTrend}"
+                            Orientation="Horizontal">
+                            <dx:DXCollectionView.ItemTemplate>
+                                <DataTemplate x:DataType="statsModels:TrendStat">
+                                    <dx:DXBorder
+                                        Padding="12"
+                                        BackgroundColor="{AppThemeBinding Dark=#1A1A24,
+                                                                          Light=#FFFFFF}"
+                                        BorderColor="{AppThemeBinding Dark=#2A2A3A,
+                                                                      Light=#E0E0E0}"
+                                        BorderThickness="1"
+                                        CornerRadius="14"
+                                        WidthRequest="140">
+                                        <VerticalStackLayout Spacing="2" VerticalOptions="Center">
+                                            <Label
+                                                FontSize="12"
+                                                Opacity="0.6"
+                                                Text="{Binding Period}" />
+                                            <Label
+                                                FontAttributes="Bold"
+                                                FontSize="16"
+                                                Text="{Binding PlayCount, StringFormat='{0} plays'}" />
+                                            <Label
+                                                FontSize="11"
+                                                Text="{Binding ChangeVsPrevious, StringFormat='{0:+0;-0;0} vs prev'}"
+                                                TextColor="DarkSlateBlue" />
+                                        </VerticalStackLayout>
+                                    </dx:DXBorder>
+                                </DataTemplate>
+                            </dx:DXCollectionView.ItemTemplate>
+                        </dx:DXCollectionView>
+
+                        <!--  7. FREQUENTLY PLAYED NEXT  -->
+                        <Label
+                            FontAttributes="Bold"
+                            FontSize="12"
                             Text="FREQUENTLY PLAYED NEXT"
                             TextColor="DarkSlateBlue" />
                         <dx:DXCollectionView
-                            HeightRequest="100"
+                            HeightRequest="96"
                             ItemSpacing="10"
-                            ItemsSource="{Binding Source={RelativeSource AncestorType={x:Type ContentPage}}, Path=StatsViewModel.ListPerfectPairings}"
+                            ItemsSource="{Binding ListPerfectPairings}"
                             Orientation="Horizontal">
                             <dx:DXCollectionView.ItemTemplate>
                                 <DataTemplate x:DataType="statsModels:SongPairing">
@@ -351,21 +1104,32 @@
                 </dx:DXScrollView>
             </dx:TabViewItem>
 
-            <!--  TAB 3: LYRICS  -->
+            <!--  TAB 3: LYRICS (SYNCED + PLAIN FALLBACK + ACTIONS)  -->
             <dx:TabViewItem HeaderText="Lyrics">
-                <Grid Margin="0,10,0,0" RowDefinitions="Auto,*">
+                <Grid
+                    Margin="0,10,0,0"
+                    RowDefinitions="Auto,*"
+                    RowSpacing="8">
                     <HorizontalStackLayout
                         Grid.Row="0"
-                        Margin="0,0,0,8"
                         HorizontalOptions="End"
-                        Spacing="10">
+                        Spacing="8">
                         <dx:DXButton
                             Padding="12,0"
-                            Clicked="EditLyrics_Clicked"
-                            Content="Edit Lyrics"
+                            Clicked="AddLyrics_Clicked"
+                            Content="Fetch Local"
                             CornerRadius="16"
                             FontSize="12"
                             HeightRequest="32" />
+                        <dx:DXButton
+                            Padding="12,0"
+                            BackgroundColor="DarkSlateBlue"
+                            Clicked="EditLyrics_Clicked"
+                            Content="Edit / Search Lyrics"
+                            CornerRadius="16"
+                            FontSize="12"
+                            HeightRequest="32"
+                            TextColor="White" />
                     </HorizontalStackLayout>
 
                     <dx:DXBorder
@@ -375,18 +1139,36 @@
                                                           Light=#FFFFFF}"
                         CornerRadius="16">
                         <dx:DXScrollView>
-                            <Label
-                                FontSize="15"
-                                LineHeight="1.5"
-                                Text="{Binding SyncLyrics, TargetNullValue='No synced lyrics available for this song.'}" />
+                            <VerticalStackLayout Spacing="16">
+                                <Label
+                                    FontAttributes="Bold"
+                                    FontSize="12"
+                                    Text="SYNCED LYRICS"
+                                    TextColor="DarkSlateBlue" />
+                                <Label
+                                    FontSize="15"
+                                    LineHeight="1.5"
+                                    Text="{Binding SyncLyrics, TargetNullValue='No synced lyrics.'}" />
+
+                                <BoxView
+                                    HeightRequest="1"
+                                    Opacity="0.15"
+                                    Color="Gray" />
+
+                                <Label
+                                    FontAttributes="Bold"
+                                    FontSize="12"
+                                    Text="UNSYNCED LYRICS"
+                                    TextColor="DarkSlateBlue" />
+                                <Label
+                                    FontSize="15"
+                                    LineHeight="1.5"
+                                    Text="{Binding UnSyncLyrics, TargetNullValue='No plain lyrics.'}" />
+                            </VerticalStackLayout>
                         </dx:DXScrollView>
                     </dx:DXBorder>
                 </Grid>
             </dx:TabViewItem>
         </dx:TabView>
     </Grid>
-
-
-
-
 </ContentPage>
