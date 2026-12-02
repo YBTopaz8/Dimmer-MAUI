@@ -1,5 +1,7 @@
+using Dimmer.Charts.Services;
 using Dimmer.ViewModel.StatsVMs;
 using MongoDB.Bson;
+using static Dimmer.Charts.Services.AlbumStatsService;
 
 namespace Dimmer.Views.Album;
 
@@ -29,6 +31,7 @@ public partial class AlbumPage : ContentPage
 
         BindingContext = MyViewModel.SelectedAlbum;
         AnalyticsTab.BindingContext = AlbumStatsVM;
+        AnalyticsScrollView.BindingContext = AlbumStatsVM;
         if (AlbumTabView.SelectedItemIndex == 2)
         {
             EnsureAlbumStatsLoaded();
@@ -151,5 +154,59 @@ public partial class AlbumPage : ContentPage
         MyViewModel.SetSelectedArtist(artist);
         await ArtistsMgtBtmSheet.CloseAsync();
         await Shell.Current.GoToAsync(nameof(ArtistPage), true);
+    }
+
+    
+
+
+
+private bool _isSharing;
+
+    private async void ShareAlbumOverview_Clicked(object sender, EventArgs e)
+    {
+        var album = MyViewModel.SelectedAlbum;
+        if (album is null) return;
+
+        AlbumDateFilterPicker.ItemsSource = Enum.GetValues<DateRangeFilter>().ToList();
+        AlbumDateFilterPicker.SelectedItem = DateRangeFilter.AllTime;
+
+        AlbumHeroSongPicker.ItemsSource = album.SongsInAlbum?.ToList() ?? new List<SongModelView>();
+        AlbumHeroSongPicker.SelectedItem = null;
+
+        AlbumWrappedBuilderSheet.Show();
+    }
+
+    private async void GenerateAlbumWrapped_Clicked(object sender, EventArgs e)
+    {
+        var album = MyViewModel.SelectedAlbum;
+        if (album is null) return;
+
+        if (!int.TryParse(AlbumTopCountEntry.Text, out int topX) || topX <= 0)
+            topX = 10;
+
+        var filter = AlbumDateFilterPicker.SelectedItem is DateRangeFilter f ? f : DateRangeFilter.AllTime;
+        var heroSong = AlbumHeroSongPicker.SelectedItem as SongModelView;
+
+        var options = new AlbumWrappedOptions(
+            AlbumId: album.Id,
+            Filter: filter,
+            TopCount: topX,
+            IncludeIsFavorite: AlbumFavSwitch.IsToggled,
+            IncludePlayCount: AlbumPlayCountSwitch.IsToggled,
+            IncludeTopTracks: AlbumTopTracksSwitch.IsToggled,
+            IncludeMostSkipped: AlbumSkippedSwitch.IsToggled,
+            IncludeArtists: AlbumArtistsSwitch.IsToggled,
+            IncludePacingStats: AlbumPacingSwitch.IsToggled,
+            HeroSongId: heroSong?.Id);
+
+        AlbumWrappedBuilderSheet.Close();
+
+        var payload = await AlbumStatsVM.BuildWrappedAsync(options);
+        string pngPath = await StatShareCardService.RenderWrappedCardPngAsync(payload);
+        await Share.Default.RequestAsync(new ShareFileRequest
+        {
+            Title = $"Dimmer — {album.Name} Wrapped",
+            File = new ShareFile(pngPath, "image/png")
+        });
     }
 }

@@ -5,29 +5,38 @@ using CommunityToolkit.Maui.Alerts;
 using DevExpress.Data.Filtering;
 using DevExpress.Maui.CollectionView;
 using DevExpress.Maui.Editors;
+using Dimmer.Charts.Services;
 using Dimmer.Data.ModelView.DimmerSearch;
 using Dimmer.DimmerSearch.TQL;
 using Dimmer.Utilities;
+using Dimmer.Utilities.ViewsUtils;
+using Dimmer.ViewModel.StatsVMs;
 using DynamicData;
 using Syncfusion.Maui.Toolkit.Internals;
 using System.Reactive.Disposables;
 using System.Reactive.Disposables.Fluent;
+using static Dimmer.Charts.Services.GeneralStatsService;
+using DeviceInfo = Microsoft.Maui.Devices.DeviceInfo;
+using Label = Microsoft.Maui.Controls.Label;
 
 
 namespace Dimmer.Views;
 
 public partial class HomePage : ContentPage
 {
-    public HomePage(BaseViewModelAnd viewModelAnd,  LastFMViewModel lastFMVM, LoginViewModel loginVM)
+    GeneralStatsService _generalStatsService;
+    public HomePage(BaseViewModelAnd viewModelAnd,GeneralStatsService generalStatsSer,  LastFMViewModel lastFMVM, LoginViewModel loginVM, GeneralStatsViewModel generalStatsVM)
     {
         InitializeComponent();
         BindingContext = viewModelAnd;
         MyViewModel = viewModelAnd;
         MyLastFMViewModel = lastFMVM;
         MyLoginVM = loginVM;
+        GeneralStatsTabView?.BindingContext = generalStatsVM;
         compDisp = new();
-       
-      
+        _generalStatsService = generalStatsSer;
+
+
         MyLastFMViewModel.LoadBaseViewModel(viewModelAnd);
         _ = Task.Run(() => loginVM.InitializeAsync());
      
@@ -148,10 +157,11 @@ public partial class HomePage : ContentPage
     {
         DXImage img = (DXImage)sender;
         var platView = img.Handler?.PlatformView as Android.Views.View;
-        platView.Click -= PlatView_Click;
-        platView.Click += PlatView_Click;
         if (platView is null)
             return;
+        platView.Click -= PlatView_Click;
+        platView.Click += PlatView_Click;
+        
       
     }
 
@@ -223,7 +233,7 @@ public partial class HomePage : ContentPage
 
 
 
-    private void PlayNextBtn_Clicked(object sender, EventArgs e)
+    private async void PlayNextBtn_Clicked(object sender, EventArgs e)
     {
         if (MyViewModel.SelectedSong is null)
             return;
@@ -236,7 +246,7 @@ public partial class HomePage : ContentPage
         CommunityToolkit.Maui.Alerts.Toast msgToast = new CommunityToolkit.Maui.Alerts.Toast() { Text = snackMsg, Duration = CommunityToolkit.Maui.Core.ToastDuration.Short };
 
         BtmBarExpander.Commands.Collapse.Execute(null);
-        msgToast.Show();
+        await msgToast.Show();
     }
 
     private void SelectedSongBtmSheetAlbumNameChip_Tap(object sender, HandledEventArgs e)
@@ -734,7 +744,7 @@ public partial class HomePage : ContentPage
         SelectedSongMenuBtm.SetIsExpanded(false);
         SelectedSongAlbumExp.SetIsExpanded(true);
 
-        
+
     }
 
     private async void GoToSelectedSongOverViewPage_Clicked(object sender, EventArgs e)
@@ -1239,15 +1249,6 @@ public partial class HomePage : ContentPage
 
     }
 
-    private async void SongAlbumSongsCV_Tap(object sender, CollectionViewGestureEventArgs e)
-    {
-        var tappedSong = (SongModelView)e.Item;
-        if (tappedSong is not null)
-        {
-            MyViewModel.AddToNext(new List<SongModelView>() { tappedSong });
-            await MyViewModel.NextTrackAsync();
-        }
-    }
 
     private async void AddToNext_Tap(object sender, HandledEventArgs e)
     {
@@ -1258,5 +1259,305 @@ public partial class HomePage : ContentPage
             MyViewModel.AddToNext(new List<SongModelView>() { song });
             await MyViewModel.NextTrackAsync();
         }
+    }
+
+    private async void GoToAlbumBtn_Tap(object sender, HandledEventArgs e)
+    {
+        await Shell.Current.GoToAsync(nameof(AlbumPage), true);
+    }
+
+    private void Label_Loaded(object sender, EventArgs e)
+    {
+        Debug.WriteLine("Label Loaded");
+        var context = ((Label)sender).BindingContext;
+
+        Debug.WriteLine($"Label BindingContext: {context?.GetType().Name}");
+    }
+
+    private async void ViewSongDetailsChip_Tap(object sender, HandledEventArgs e)
+    {
+        Chip send = (Chip)sender;
+        var song = send.TapCommandParameter as SongModelView;
+
+        if (song is null)
+            return;
+        MyViewModel.SelectedSong = song;
+        await Shell.Current.GoToAsync(nameof(DetailsOverview), true);
+    }
+
+    private async void PlayNowChip_Tap(object sender, HandledEventArgs e)
+    {
+        Chip send = (Chip)sender;
+        var song = send.TapCommandParameter as SongModelView;
+
+        if (song is null)
+            return;
+
+        MyViewModel.SelectedSong = song;
+        MyViewModel.AddToNext(new List<SongModelView>() { song });
+        await MyViewModel.NextTrackAsync();
+    }
+
+    private async void QueueToNextChip_Tap(object sender, HandledEventArgs e)
+    {
+        Chip send = (Chip)sender;
+        var song = send.TapCommandParameter as SongModelView;
+
+        if (song is null)
+            return;
+
+        MyViewModel.SelectedSong = song;
+        MyViewModel.AddToNext(new List<SongModelView>() { song });
+
+        string snackMsg = $"Added {song.Title} by {song.ArtistName} to Next in Queue";
+        CommunityToolkit.Maui.Alerts.Toast msgToast = new CommunityToolkit.Maui.Alerts.Toast() { Text = snackMsg, Duration = CommunityToolkit.Maui.Core.ToastDuration.Short };
+
+        BtmBarExpander.Commands.Collapse.Execute(null);
+        await msgToast.Show();
+    }
+
+    private void AlbumBackBtn_Tap(object sender, HandledEventArgs e)
+    {
+        SelectedSongMenuBtm.SetIsExpanded(true);
+        SelectedSongAlbumExp.SetIsExpanded(false);
+
+
+    }
+
+    private void AlbumBackBtn_LongPress(object sender, HandledEventArgs e)
+    {
+        AlbumBackBtn_Tap(sender, e);
+
+    }
+
+    private SongViewMode _currentViewMode = SongViewMode.Linear;
+
+    private void CycleViewModeBtn_Clicked(object sender, EventArgs e) // or TouchEventArgs for mdc:FAB
+    {
+        var nextMode = _currentViewMode switch
+        {
+            SongViewMode.Linear => SongViewMode.Search,
+            SongViewMode.Search => SongViewMode.Grid,
+            SongViewMode.Grid => SongViewMode.MultiSelect,
+            _ => SongViewMode.Linear
+        };
+
+        ApplySongViewMode(nextMode);
+    }
+
+    private void ApplySongViewMode(SongViewMode newMode)
+    {
+        _currentViewMode = newMode;
+
+        var selector = (SongTemplateSelector)Resources["SongSelector"];
+        selector.CurrentMode = newMode;
+
+        // Toggle DevExpress multi-selection automatically
+        if (newMode == SongViewMode.MultiSelect)
+        {
+            SongsCV.SelectionMode = SelectionMode.Multiple;
+        }
+        else
+        {
+            SongsCV.SelectedItems = null;
+            SongsCV.SelectionMode = SelectionMode.None;
+        }
+
+        UpdateSongsSpanCount();
+
+        int topHandle = SongsCV.GetItemHandleByVisibleIndex(0);
+        var anchorSong = SongsCV.GetItem(topHandle);
+
+        SongsCV.ItemTemplate = null;
+        SongsCV.ItemTemplate = selector;
+
+        if (anchorSong != null)
+        {
+            RxSchedulers.UI.ScheduleTo(async () =>
+            {
+                await Task.Delay(40);
+                int h = SongsCV.FindItemHandle(anchorSong);
+                if (h >= 0) SongsCV.ScrollTo(h, DXScrollToPosition.Start);
+            });
+        }
+    }
+
+    private void UpdateSongsSpanCount()
+    {
+        if (_currentViewMode != SongViewMode.Grid)
+        {
+            SongsCV.ItemSpanCount = 1;
+            return;
+        }
+
+        bool isLandscape = _isLandscape ?? (Width > Height);
+        if (DeviceInfo.Idiom == DeviceIdiom.Phone)
+            SongsCV.ItemSpanCount = isLandscape ? 3 : 2;
+        else
+            SongsCV.ItemSpanCount = isLandscape ? 5 : 3;
+    }
+    private bool? _isLandscape;
+
+    protected override void OnSizeAllocated(double width, double height)
+    {
+        base.OnSizeAllocated(width, height);
+
+        if (width <= 0 || height <= 0)
+            return;
+
+        bool isLandscape = width > height;
+        if (_isLandscape == isLandscape)
+            return;
+
+        _isLandscape = isLandscape;
+        ApplyOrientationLayout(isLandscape);
+        UpdateSongsSpanCount();
+    }
+
+    private void ApplyOrientationLayout(bool isLandscape)
+    {
+        if (isLandscape)
+        {
+            // Landscape: SongsCV (62%) on Left, Player / Menu Sidebar (38%) on Right
+            SongsTabGrid.RowDefinitions = [new RowDefinition(GridLength.Star)];
+            SongsTabGrid.ColumnDefinitions =
+            [
+                new ColumnDefinition(GridLength.Star),
+                new ColumnDefinition(GridLength.Auto)
+            ];
+
+            Grid.SetRow(SongsCV, 0);
+            Grid.SetColumn(SongsCV, 0);
+
+            Grid.SetRow(MainPageGooeyBtn, 0);
+            Grid.SetColumn(MainPageGooeyBtn, 0);
+
+            Grid.SetRow(BtmBarMainExpander, 0);
+            Grid.SetColumn(BtmBarMainExpander, 1);
+            BtmBarMainExpander.WidthRequest = 320;
+            BtmBarMainExpander.VerticalOptions = LayoutOptions.Start;
+        }
+        else
+        {
+            BtmBarMainExpander.WidthRequest = -1;
+            // Portrait: SongsCV on Top, Bottom Player Bar underneath
+            SongsTabGrid.ColumnDefinitions = [new ColumnDefinition(GridLength.Star)];
+            SongsTabGrid.RowDefinitions =
+            [
+                new RowDefinition(GridLength.Star),
+            new RowDefinition(GridLength.Auto)
+            ];
+
+            Grid.SetRow(SongsCV, 0);
+            Grid.SetColumn(SongsCV, 0);
+
+            Grid.SetRow(MainPageGooeyBtn, 0);
+            Grid.SetColumn(MainPageGooeyBtn, 0);
+
+            Grid.SetRow(BtmBarMainExpander, 1);
+            Grid.SetColumn(BtmBarMainExpander, 0);
+            BtmBarMainExpander.VerticalOptions = LayoutOptions.Fill;
+        }
+    }
+
+    
+    private async void SongAlbumSongsCV_Tap(object sender, DevExpress.Maui.DataGrid.DataGridGestureEventArgs e)
+    {
+        
+        var tappedSong = (SongModelView)e.Item;
+        if (tappedSong is not null)
+        {
+            MyViewModel.AddToNext(new List<SongModelView>() { tappedSong });
+            await MyViewModel.NextTrackAsync();
+        }
+    }
+
+
+    private SongViewMode _previousBrowseMode = SongViewMode.Linear;
+
+    private void CycleBrowseModeBtn_Clicked(object sender, EventArgs e)
+    {
+        var nextMode = _currentViewMode switch
+        {
+            SongViewMode.Linear => SongViewMode.Grid,
+            SongViewMode.Grid => SongViewMode.Search,
+            _ => SongViewMode.Linear
+        };
+
+        _previousBrowseMode = nextMode;
+        ApplySongViewMode(nextMode);
+    }
+
+    private void SongsCV_LongPress(object sender, CollectionViewGestureEventArgs e)
+    {
+        if (e.Item is not SongModelView song) return;
+
+        if (_currentViewMode != SongViewMode.MultiSelect)
+        {
+            _previousBrowseMode = _currentViewMode;
+            ApplySongViewMode(SongViewMode.MultiSelect);
+            SongsCV.SelectedItems = new List<object> { song };
+            try { HapticFeedback.Default.Perform(HapticFeedbackType.LongPress); } catch { }
+        }
+    }
+
+    private void ExitMultiSelect()
+    {
+        ApplySongViewMode(_previousBrowseMode);
+    }
+    private List<SongModelView> GetSelectedSongs() =>
+    SongsCV.SelectedItems?.OfType<SongModelView>().ToList() ?? [];
+
+    private void SongsCV_SelectionChanged(object sender, CollectionViewSelectionChangedEventArgs e)
+    {
+        //int count = SongsCV.SelectedItems?.Count() ?? 0;
+        //int total = (SongsCV.ItemsSource as System.Collections.ICollection)?.Count ?? 0;
+
+        //MultiCountLabel.Text = $"{count} selected";
+        //MultiSelectAllChip.Text = (total > 0 && count == total) ? "Clear" : "Select All";
+    }
+
+    private void MultiSelectAllChip_Tap(object sender, HandledEventArgs e)
+    {
+        if (SongsCV.ItemsSource is not System.Collections.IEnumerable src) return;
+        var all = src.OfType<object>().ToList();
+        //int current = SongsCV.SelectedItems?.Count ?? 0;
+
+        //SongsCV.SelectedItems = current == all.Count ? new List<object>() : all;
+    }
+
+    private void ExitMultiSelect_Tap(object sender, HandledEventArgs e) => ExitMultiSelect();
+
+    private async void MultiPlay_Tap(object sender, HandledEventArgs e)
+    {
+        var songs = GetSelectedSongs();
+        if (songs.Count == 0) return;
+
+        ExitMultiSelect();
+        await MyViewModel.PlaySongAsync(songs[0], CurrentPage.HomePage, songs);
+    }
+
+    // Connects directly to the CustomSongIds Wrapped Card builder from earlier!
+    private async void MultiWrappedCard_Tap(object sender, HandledEventArgs e)
+    {
+        var songs = GetSelectedSongs();
+        if (songs.Count == 0) return;
+
+        var ids = songs.Select(s => s.Id).ToList();
+        var options = new WrappedBuilderOptions(
+            Filter: DateRangeFilter.AllTime,
+            TopCount: Math.Min(10, ids.Count),
+            CustomSongIds: ids,
+            HeroSongId: ids[0]);
+
+        ExitMultiSelect();
+
+        var payload = await _generalStatsService.BuildCustomWrappedAsync(options);
+        //string pngPath = await _shareCardService.RenderWrappedCardPngAsync(payload);
+        //await Share.Default.RequestAsync(new ShareFileRequest
+        //{
+        //    Title = $"Dimmer Wrapped ({ids.Count} tracks)",
+        //    File = new ShareFile(pngPath, "image/png")
+        //});
     }
 }

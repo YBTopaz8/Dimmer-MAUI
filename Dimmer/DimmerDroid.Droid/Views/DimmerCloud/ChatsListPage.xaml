@@ -1,0 +1,11 @@
+<ContentPage
+    x:Class="Dimmer.Views.DimmerCloud.ChatsListPage"
+    xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+    xmlns:conv="clr-namespace:Dimmer.Utilities.TypeConverters;assembly=Dimmer"
+    xmlns:dimmerLiveModels="clr-namespace:Dimmer.DimmerLive.Models;assembly=Dimmer"
+    xmlns:dx="http://schemas.devexpress.com/maui"
+    xmlns:globalVM="clr-namespace:Dimmer.ViewModel;assembly=Dimmer"
+    xmlns:liveVM="clr-namespace:Dimmer.ViewModel.DimmerLiveVM;assembly=Dimmer"
+    Title="ChatsListPage"
+    x:DataType="liveVM:ChatViewModel" />

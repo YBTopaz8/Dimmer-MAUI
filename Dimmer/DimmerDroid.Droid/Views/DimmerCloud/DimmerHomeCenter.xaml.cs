@@ -33,7 +33,6 @@ public partial class DimmerHomeCenter : ContentPage
         SocialTabView.BindingContext = _socialVM;
         LoginBottomSheet.BindingContext = _loginVM;
 
-        SwitchTab(0);
     }
 
     private void MainGrid_Loaded(object sender, EventArgs e)
@@ -62,31 +61,7 @@ public partial class DimmerHomeCenter : ContentPage
         _authSub = null;
     }
 
-    private void SwitchTab(int index)
-    {
-        BackupTabView.IsVisible = index == 0;
-        DevicesTabView.IsVisible = index == 1;
-        ChatTabView.IsVisible = index == 2;
-        SocialTabView.IsVisible = index == 3;
 
-        var activeBg = Color.FromArgb("#483D8B");
-        var inactiveBg = Colors.Transparent;
-
-        TabBackupBtn.BackgroundColor = index == 0 ? activeBg : inactiveBg;
-        TabDevicesBtn.BackgroundColor = index == 1 ? activeBg : inactiveBg;
-        TabChatBtn.BackgroundColor = index == 2 ? activeBg : inactiveBg;
-        TabSocialBtn.BackgroundColor = index == 3 ? activeBg : inactiveBg;
-
-        TabBackupBtn.TextColor = index == 0 ? Colors.White : Colors.DarkSlateBlue;
-        TabDevicesBtn.TextColor = index == 1 ? Colors.White : Colors.DarkSlateBlue;
-        TabChatBtn.TextColor = index == 2 ? Colors.White : Colors.DarkSlateBlue;
-        TabSocialBtn.TextColor = index == 3 ? Colors.White : Colors.DarkSlateBlue;
-    }
-
-    private void TabBackup_Clicked(object sender, EventArgs e) => SwitchTab(0);
-    private void TabDevices_Clicked(object sender, EventArgs e) => SwitchTab(1);
-    private void TabChat_Clicked(object sender, EventArgs e) => SwitchTab(2);
-    private void TabSocial_Clicked(object sender, EventArgs e) => SwitchTab(3);
 
     private async void CancelLoginChip_Tap(object sender, HandledEventArgs e)
     {
@@ -147,6 +122,6 @@ public partial class DimmerHomeCenter : ContentPage
             return;
 
         await _chatVM.FindAndStartChatCommand.ExecuteAsync(friend);
-        SwitchTab(2); // Jump straight to Chat tab with the conversation open
+        //SocialTabView.Selecte
     }
 }

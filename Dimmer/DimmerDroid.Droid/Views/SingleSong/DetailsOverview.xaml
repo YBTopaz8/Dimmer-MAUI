@@ -377,10 +377,17 @@
                             <Label
                                 FontSize="12"
                                 Opacity="0.7"
-                                Text="Crunching song analytics..."
+                                Text="Crunching Song analytics..."
                                 VerticalOptions="Center" />
                         </HorizontalStackLayout>
-
+                        <dx:DXButton
+                            BackgroundColor="DarkSlateBlue"
+                            Clicked="ShareSongOverview_Clicked"
+                            Content="Share Song Overview (PNG)"
+                            CornerRadius="14"
+                            FontSize="13"
+                            HeightRequest="40"
+                            TextColor="White" />
                         <!--  1. HERO KPIs (4 CARDS)  -->
                         <Grid
                             ColumnDefinitions="*,*"

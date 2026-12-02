@@ -180,4 +180,47 @@ public partial class DetailsOverview : ContentPage
     {
         await MyViewModel.PlaySongAsync(MyViewModel.SelectedSong, CurrentPage.SingleSongPage);
     }
+
+
+    private bool _isSharing;
+
+    private async void ShareSongOverview_Clicked(object sender, EventArgs e)
+    {
+        var song = ConcernedSong;
+        if (song is null || StatsViewModel.IsLoading || _isSharing) return;
+
+        _isSharing = true;
+        try
+        {
+            var topPairing = StatsViewModel.ListPerfectPairings?.FirstOrDefault();
+
+            var card = new ShareableStatCardData(
+                Kicker: "DIMMER SONG REPLAY",
+                Headline: StatsViewModel.TextTotalTime?.Title ?? "Total Time",
+                HeroValue: StatsViewModel.TextTotalTime?.Value ?? "0m",
+                Subtitle: $"{StatsViewModel.TextCompletionRate?.Value ?? "0%"} completion • {StatsViewModel.TextLifespan?.Value ?? ""}",
+                SubjectTitle: song.Title,
+                SubjectSubtitle: $"{song.OtherArtistsName} • {song.AlbumName}",
+                ArtworkPath: song.CoverImagePath,
+                AccentHex: "#6A5ACD",
+                Chips: new[]
+                {
+                new StatCardChip("Eddington No.", StatsViewModel.TextEddingtonNumber?.Value ?? "--"),
+                new StatCardChip("Max Streak", StatsViewModel.TextPlayStreak?.Value ?? "--"),
+                new StatCardChip("Hour of Power", StatsViewModel.TextHourOfPower?.Value ?? "--"),
+                new StatCardChip("Top Pairing", topPairing?.PairedSongTitle ?? "--")
+                });
+
+            string pngPath = await StatShareCardService.RenderStatCardPngAsync(card);
+            await Share.Default.RequestAsync(new ShareFileRequest
+            {
+                Title = $"Dimmer — {song.Title}",
+                File = new ShareFile(pngPath, "image/png")
+            });
+        }
+        finally
+        {
+            _isSharing = false;
+        }
+    }
 }

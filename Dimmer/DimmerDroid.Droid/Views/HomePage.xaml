@@ -14,6 +14,7 @@
     xmlns:models="clr-namespace:Dimmer.Data.ModelView;assembly=Dimmer"
     xmlns:statsVm="clr-namespace:Dimmer.ViewModel;assembly=Dimmer"
     xmlns:toolkit="http://schemas.microsoft.com/dotnet/2022/maui/toolkit"
+    xmlns:viewUtils="clr-namespace:Dimmer.Utilities.ViewsUtils;assembly=Dimmer"
     xmlns:vm="clr-namespace:Dimmer.ViewModels"
     x:Name="myPage"
     Title="HomePage"
@@ -27,7 +28,84 @@
 
             <conv:BoolToInverseConverter x:Key="BoolToInverseConverter" />
 
+            <DataTemplate x:Key="SelectedSongTemplate" x:DataType="models:SongModelView">
+                <Border
+                    Margin="2"
+                    Padding="8,4"
+                    BackgroundColor="#33483D8B"
+                    Stroke="DarkSlateBlue"
+                    StrokeShape="RoundRectangle 10"
+                    StrokeThickness="1">
+                    <Grid ColumnDefinitions="36,60,*,Auto" ColumnSpacing="8">
+                        <Label
+                            Grid.Column="0"
+                            FontSize="22"
+                            HorizontalOptions="Center"
+                            Text="●"
+                            TextColor="DarkSlateBlue"
+                            VerticalOptions="Center" />
+                        <dx:DXImage
+                            Grid.Column="1"
+                            Aspect="AspectFill"
+                            HeightRequest="55"
+                            Source="{Binding CoverImagePath}"
+                            WidthRequest="55" />
+                        <VerticalStackLayout Grid.Column="2" VerticalOptions="Center">
+                            <Label
+                                FontAttributes="Bold"
+                                FontSize="16"
+                                LineBreakMode="TailTruncation"
+                                Text="{Binding Title}" />
+                            <Label
+                                FontSize="12"
+                                Opacity="0.7"
+                                Text="{Binding OtherArtistsName}" />
+                        </VerticalStackLayout>
+                        <Label
+                            Grid.Column="3"
+                            FontSize="11"
+                            Text="{Binding DurationFormatted}"
+                            VerticalOptions="Center" />
+                    </Grid>
+                </Border>
+            </DataTemplate>
 
+
+            <DataTemplate x:Key="MultiSelectTemplate" x:DataType="models:SongModelView">
+                <Grid
+                    Padding="8,4"
+                    ColumnDefinitions="36,60,*,Auto"
+                    ColumnSpacing="8">
+                    <Label
+                        Grid.Column="0"
+                        FontSize="22"
+                        HorizontalOptions="Center"
+                        Text="○"
+                        VerticalOptions="Center" />
+                    <dx:DXImage
+                        Grid.Column="1"
+                        Aspect="AspectFill"
+                        HeightRequest="55"
+                        Source="{Binding CoverImagePath}"
+                        WidthRequest="55" />
+                    <VerticalStackLayout Grid.Column="2" VerticalOptions="Center">
+                        <Label
+                            FontAttributes="Bold"
+                            FontSize="16"
+                            LineBreakMode="TailTruncation"
+                            Text="{Binding Title}" />
+                        <Label
+                            FontSize="12"
+                            Opacity="0.7"
+                            Text="{Binding OtherArtistsName}" />
+                    </VerticalStackLayout>
+                    <Label
+                        Grid.Column="3"
+                        FontSize="11"
+                        Text="{Binding DurationFormatted}"
+                        VerticalOptions="Center" />
+                </Grid>
+            </DataTemplate>
 
             <DataTemplate x:Key="LinearDataType" x:DataType="models:SongModelView">
                 <Grid
@@ -237,6 +315,85 @@
 
                 </Grid>
             </DataTemplate>
+
+            <DataTemplate x:Key="GridTemplate" x:DataType="models:SongModelView">
+                <Border
+                    Margin="4"
+                    Padding="8"
+                    BackgroundColor="{AppThemeBinding Light=#F5F5F5,
+                                                      Dark=#1E1E1E}"
+                    StrokeShape="RoundRectangle 12"
+                    StrokeThickness="0">
+                    <Grid RowDefinitions="140,Auto,Auto" RowSpacing="4">
+                        <!--  Cover Art  -->
+                        <dx:DXImage
+                            Grid.Row="0"
+                            Aspect="AspectFill"
+                            Source="{Binding CoverImagePath}">
+                            <dx:DXImage.GestureRecognizers>
+                                <TapGestureRecognizer CommandParameter="{Binding .}" Tapped="TapToPlaySongGestRecog_Tapped" />
+                            </dx:DXImage.GestureRecognizers>
+                        </dx:DXImage>
+
+                        <!--  Favorite + Lyrics Badges overlaid in corners  -->
+                        <Label
+                            Grid.Row="0"
+                            Margin="6"
+                            HorizontalOptions="End"
+                            IsVisible="{Binding IsFavorite}"
+                            Text="❤️"
+                            VerticalOptions="Start" />
+
+                        <Border
+                            Grid.Row="0"
+                            Margin="6"
+                            Padding="6,2"
+                            BackgroundColor="#99000000"
+                            HorizontalOptions="Start"
+                            StrokeShape="RoundRectangle 8"
+                            StrokeThickness="0"
+                            VerticalOptions="End">
+                            <Label
+                                FontSize="10"
+                                Text="{Binding DurationFormatted}"
+                                TextColor="White" />
+                        </Border>
+
+                        <!--  Title & Artist  -->
+                        <Label
+                            Grid.Row="1"
+                            FontAttributes="Bold"
+                            FontFamily="AleySans"
+                            FontSize="15"
+                            LineBreakMode="TailTruncation"
+                            MaxLines="1"
+                            Text="{Binding Title}" />
+
+                        <Grid Grid.Row="2" ColumnDefinitions="*,Auto">
+                            <Label
+                                Grid.Column="0"
+                                FontAttributes="Italic"
+                                FontSize="12"
+                                LineBreakMode="TailTruncation"
+                                Text="{Binding OtherArtistsName}"
+                                TextColor="{AppThemeBinding Dark=Gray,
+                                                            Light=#555555}" />
+                            <Label
+                                Grid.Column="1"
+                                FontSize="11"
+                                IsVisible="{Binding HasSyncedLyrics}"
+                                Text="🎙️" />
+                        </Grid>
+                    </Grid>
+                </Border>
+            </DataTemplate>
+
+            <viewUtils:SongTemplateSelector
+                x:Key="SongSelector"
+                GridTemplate="{StaticResource GridTemplate}"
+                LinearTemplate="{StaticResource LinearDataType}"
+                MultiSelectTemplate="{StaticResource MultiSelectTemplate}"
+                SearchTemplate="{StaticResource SearchTemplate}" />
         </ResourceDictionary>
     </ContentPage.Resources>
     <Grid
@@ -288,7 +445,7 @@
 
 
 
-                                <mdc:RichLabel FontSize="20" StateLayerColor="{AppThemeBinding Light=Black, Dark=White}">
+                                <mdc:RichLabel FontColor="{AppThemeBinding Light=Black, Dark=White}" FontSize="20">
                                     <mdc:BoldInlineText Text="{Binding VisibleItemCount, Source={x:Reference SongsCV}}" />
                                     <mdc:InlineText Text="Songs" />
                                 </mdc:RichLabel>
@@ -501,24 +658,86 @@
             SelectedItemIndex="{Binding HomePageIndex}">
 
             <dx:TabViewItem HeaderText="Songs">
-                <Grid RowDefinitions="auto,*,auto" RowSpacing="10">
+                <Grid
+                    x:Name="SongsTabGrid"
+                    RowDefinitions="auto,*,auto"
+                    RowSpacing="10">
+                    <!--  Floating Multi-Select Batch Action Bar  -->
+                    <!--<Border
+                        x:Name="MultiSelectBar"
+                        Grid.Row="0"
+                        Margin="10"
+                        Padding="10,8"
+                        BackgroundColor="{AppThemeBinding Dark=#EE1C1C28,
+                                                          Light=#EEFFFFFF}"
+                        HorizontalOptions="Fill"
+                        IsVisible="False"
+                        Stroke="DarkSlateBlue"
+                        StrokeShape="RoundRectangle 14"
+                        StrokeThickness="1"
+                        VerticalOptions="End"
+                        ZIndex="10">
+                        <Grid RowDefinitions="Auto,Auto" RowSpacing="8">
 
+                    -->
+                    <!--  Row 0: Count + Select All + Done  -->
+                    <!--
+                            <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8">
+                                <Label
+                                    x:Name="MultiCountLabel"
+                                    Grid.Column="0"
+                                    FontAttributes="Bold"
+                                    FontSize="14"
+                                    Text="0 selected"
+                                    VerticalOptions="Center" />
+                                <dx:Chip
+                                    x:Name="MultiSelectAllChip"
+                                    Grid.Column="1"
+                                    Padding="8,2"
+                                    Tap="MultiSelectAllChip_Tap"
+                                    Text="Select All" />
+                                <dx:Chip
+                                    Grid.Column="2"
+                                    Padding="8,2"
+                                    Tap="ExitMultiSelect_Tap"
+                                    Text="Done" />
+                            </Grid>
+
+                    -->
+                    <!--  Row 1: Scrollable Batch Actions  -->
+                    <!--
+                            <ScrollView
+                                Grid.Row="1"
+                                HorizontalScrollBarVisibility="Never"
+                                Orientation="Horizontal">
+                                <HorizontalStackLayout Spacing="8">
+                                    <dx:Chip Tap="MultiPlay_Tap" Text="Play" />
+                                    <dx:Chip Tap="MultiQueue_Tap" Text="+ Queue" />
+                                    <dx:Chip Tap="MultiFavorite_Tap" Text="Fav" />
+                                    <dx:Chip Tap="MultiAddPlaylist_Tap" Text="+ Playlist" />
+                                    <dx:Chip Tap="MultiWrappedCard_Tap" Text="Share Wrapped" />
+                                </HorizontalStackLayout>
+                            </ScrollView>
+                        </Grid>
+                    </Border>-->
 
 
                     <dx:DXCollectionView
                         x:Name="SongsCV"
-                        Grid.Row="1"
+                        Grid.Row="0"
                         x:FieldModifier="Public"
-                        IsVisible="True"
                         ItemSpacing="5"
-                        ItemTemplate="{StaticResource LinearDataType}"
+                        ItemTemplate="{StaticResource SongSelector}"
                         ItemsSource="{Binding SearchResults}"
                         Loaded="SongsCV_Loaded"
+                        LongPress="SongsCV_LongPress"
+                        SelectedItemTemplate="{StaticResource SelectedSongTemplate}"
+                        SelectionMode="None"
                         ZIndex="0" />
 
                     <mdc:GooeyFabGroup
                         x:Name="MainPageGooeyBtn"
-                        Grid.Row="1"
+                        Grid.Row="0"
                         Margin="20"
                         AutoCloseOnItemClick="False"
                         Distance="135"
@@ -582,6 +801,509 @@
                     </mdc:GooeyFabGroup>
 
 
+                    <dx:DXExpander
+                        x:Name="BtmBarMainExpander"
+                        Grid.Row="1"
+                        x:FieldModifier="Public"
+                        CornerRadius="10">
+
+                        <Grid
+                            Padding="5"
+                            Loaded="BtmBarGrid_Loaded"
+                            RowDefinitions="*,*"
+                            RowSpacing="5">
+
+
+                            <dx:DXExpander x:Name="NowPlayingBtmExpander">
+
+                                <Grid x:Name="NowPlayingBtmGrid" ColumnDefinitions="0.4*,*,auto">
+
+                                    <dx:DXImage
+                                        x:Name="BtmBarCoverImageView"
+                                        Grid.Column="0"
+                                        Aspect="AspectFill"
+                                        BackgroundColor="Transparent"
+                                        HeightRequest="70"
+                                        Loaded="BtmBarCoverImageView_Loaded"
+                                        Source="{Binding CurrentPlayingSongView.CoverImagePath}"
+                                        WidthRequest="70"
+                                        ZIndex="0">
+                                        <dx:DXImage.Triggers>
+                                            <DataTrigger
+                                                Binding="{Binding CurrentPlayingSongView.IsFavorite}"
+                                                TargetType="dx:DXImage"
+                                                Value="True">
+                                                <Setter Property="Opacity" Value="0.7" />
+                                            </DataTrigger>
+                                            <DataTrigger
+                                                Binding="{Binding CurrentPlayingSongView.IsFavorite}"
+                                                TargetType="dx:DXImage"
+                                                Value="False">
+                                                <Setter Property="Opacity" Value="1" />
+                                            </DataTrigger>
+                                        </dx:DXImage.Triggers>
+                                    </dx:DXImage>
+                                    <Label
+                                        Margin="-5,-5,0,0"
+                                        HorizontalOptions="Start"
+                                        Rotation="320"
+                                        Text="❤️"
+                                        VerticalOptions="Start"
+                                        ZIndex="1">
+                                        <Label.Triggers>
+                                            <DataTrigger
+                                                Binding="{Binding CurrentPlayingSongView.IsFavorite}"
+                                                TargetType="Label"
+                                                Value="True">
+                                                <Setter Property="IsVisible" Value="True" />
+                                            </DataTrigger>
+                                            <DataTrigger
+                                                Binding="{Binding CurrentPlayingSongView.IsFavorite}"
+                                                TargetType="Label"
+                                                Value="False">
+                                                <Setter Property="IsVisible" Value="False" />
+                                            </DataTrigger>
+                                        </Label.Triggers>
+                                    </Label>
+
+
+                                    <dx:DXStackLayout
+                                        x:Name="MiddleGridSL"
+                                        Grid.Column="1"
+                                        Margin="5,0,0,0"
+                                        Orientation="Vertical"
+                                        VerticalOptions="Center">
+                                        <dx:DXStackLayout.GestureRecognizers>
+                                            <SwipeGestureRecognizer
+                                                x:Name="BtmBarMiddleGridSwipe"
+                                                Command="{Binding Commands.Expand, Source={x:Reference BtmBarExpander}}"
+                                                Direction="Up"
+                                                Swiped="BtmBarMiddleGridSwipe_Swiped" />
+                                        </dx:DXStackLayout.GestureRecognizers>
+                                        <dx:DXButton
+                                            Padding="0,0"
+                                            HorizontalContentAlignment="Start"
+                                            BackgroundColor="Transparent"
+                                            CornerRadius="5"
+                                            PressedBackgroundColor="{Binding CurrentPlaySongDominantColor}"
+                                            ShowContent="True"
+                                            ShowIcon="{Binding CurrentPlayingSongView.IsFavorite}"
+                                            Tap="CurrentPlayingTitleChip_Tap">
+
+
+
+                                            <Label
+                                                x:Name="CurrentPlayingTitleChip"
+                                                Padding="2"
+                                                BackgroundColor="Transparent"
+                                                FontAttributes="Bold"
+                                                FontSize="16"
+                                                HorizontalOptions="Start"
+                                                Text="{Binding CurrentPlayingSongView.Title}"
+                                                TextColor="DarkSlateBlue" />
+
+
+                                        </dx:DXButton>
+
+                                        <dx:Chip
+                                            x:Name="CurrentPlayingArtistChip"
+                                            Padding="2"
+                                            BorderThickness="0"
+                                            FontSize="13"
+                                            HorizontalOptions="Start"
+                                            LongPress="CurrentPlayingArtistChip_LongPress"
+                                            Opacity="0.7"
+                                            Tap="CurrentPlayingArtistChip_Tap"
+                                            TapCommand="{Binding Commands.ToggleExpandState, Source={x:Reference BtmBarExpander}}"
+                                            Text="{Binding CurrentPlayingSongView.OtherArtistsName}"
+                                            TextColor="DarkSlateBlue" />
+
+
+
+
+                                        <dx:DXSlider
+                                            Grid.Row="1"
+                                            Grid.RowSpan="3"
+                                            IsVisible="{Binding IsDimmerPlaying}"
+                                            MaxValue="100"
+                                            MinValue="0"
+                                            VerticalOptions="End"
+                                            Value="{Binding CurrentTrackPositionPercentage}">
+                                            <dx:DXSlider.TrackAppearance>
+                                                <dx:DXSliderTrackAppearance
+                                                    ActiveBackgroundColor="DarkSlateBlue"
+                                                    BackgroundColor="Transparent"
+                                                    Thickness="8" />
+                                            </dx:DXSlider.TrackAppearance>
+                                            <dx:DXSlider.ThumbAppearance>
+
+                                                <dx:DXSliderThumbAppearance
+                                                    Width="0"
+                                                    Height="2"
+                                                    BackgroundColor="{Binding CurrentPlaySongDominantColor}"
+                                                    BorderColor="DarkSlateBlue"
+                                                    BorderThickness="0"
+                                                    PressedHeight="20"
+                                                    PressedWidth="20" />
+                                            </dx:DXSlider.ThumbAppearance>
+                                        </dx:DXSlider>
+                                    </dx:DXStackLayout>
+
+                                    <dx:DXStackLayout
+                                        Grid.Column="2"
+                                        HorizontalOptions="End"
+                                        ItemSpacing="5"
+                                        Orientation="Horizontal"
+                                        VerticalOptions="Center">
+                                        <dx:DXStackLayout.GestureRecognizers>
+                                            <SwipeGestureRecognizer Command="{Binding Commands.Expand, Source={x:Reference BtmBarExpander}}" Direction="Up" />
+                                        </dx:DXStackLayout.GestureRecognizers>
+                                        <dx:DXButton
+                                            x:Name="PreviousBtn"
+                                            Padding="5"
+                                            BackgroundColor="Transparent"
+                                            BorderThickness="0"
+                                            Command="{Binding PreviousTrackCommand}"
+                                            Icon="skipprevious.png"
+                                            IconColor="DarkSlateBlue"
+                                            IconHeight="40"
+                                            IconWidth="40"
+                                            ShowIcon="True">
+                                            <dx:DXButton.CommandParameter>
+                                                <x:Boolean>False</x:Boolean>
+                                            </dx:DXButton.CommandParameter>
+                                        </dx:DXButton>
+
+                                        <dx:DXButton
+                                            x:Name="PlayPauseBtn"
+                                            Padding="0"
+                                            BackgroundColor="Transparent"
+                                            BorderColor="{Binding CurrentPlaySongDominantColor}"
+                                            BorderThickness="0"
+                                            Command="{Binding PlayPauseToggleCommand}"
+                                            Icon="play.png"
+                                            IconColor="DarkSlateBlue"
+                                            IconHeight="40"
+                                            IconWidth="40"
+                                            ShowIcon="True">
+
+
+
+                                            <dx:DXButton.Triggers>
+                                                <DataTrigger
+                                                    Binding="{Binding IsDimmerPlaying}"
+                                                    TargetType="dx:DXButton"
+                                                    Value="true">
+                                                    <Setter Property="Icon" Value="pause.png" />
+                                                </DataTrigger>
+
+                                                <DataTrigger
+                                                    Binding="{Binding IsDimmerPlaying}"
+                                                    TargetType="dx:DXButton"
+                                                    Value="false">
+                                                    <Setter Property="Icon" Value="play.png" />
+                                                </DataTrigger>
+                                            </dx:DXButton.Triggers>
+                                        </dx:DXButton>
+
+
+
+
+                                        <dx:DXButton
+                                            x:Name="NextBtn"
+                                            Padding="0"
+                                            BackgroundColor="Transparent"
+                                            BorderThickness="0"
+                                            Command="{Binding NextTrackCommand}"
+                                            Icon="skipnext.png"
+                                            IconColor="DarkSlateBlue"
+                                            IconHeight="40"
+                                            IconWidth="40"
+                                            ShowIcon="True">
+                                            <dx:DXButton.CommandParameter>
+                                                <x:Boolean>False</x:Boolean>
+                                            </dx:DXButton.CommandParameter>
+                                        </dx:DXButton>
+                                    </dx:DXStackLayout>
+                                </Grid>
+                            </dx:DXExpander>
+
+
+
+
+                            <dx:DXExpander
+                                x:Name="BtmBarExpander"
+                                Grid.Row="1"
+                                Grid.ColumnSpan="3"
+                                x:FieldModifier="Public"
+                                IsExpanded="False">
+                                <Grid>
+
+                                    <dx:DXExpander
+                                        x:Name="SelectedSongAlbumExp"
+                                        Grid.Row="1"
+                                        Padding="5"
+                                        x:FieldModifier="Public"
+                                        BackgroundColor="Transparent"
+                                        CornerRadius="10"
+                                        IsExpanded="False"
+                                        MaximumHeightRequest="300">
+                                        <Grid RowDefinitions="auto,*">
+
+                                            <Grid ColumnDefinitions="*,auto">
+
+                                                <dx:DXStackLayout
+                                                    Grid.Row="0"
+                                                    HorizontalOptions="Center"
+                                                    ItemSpacing="10"
+                                                    Orientation="Horizontal">
+                                                    <Label
+                                                        FontAttributes="Bold"
+                                                        FontFamily="AleySans"
+                                                        FontSize="26"
+                                                        Text="{Binding SelectedSong.AlbumName}"
+                                                        TextColor="{AppThemeBinding Dark=White,
+                                                                                    Light=Black}" />
+
+                                                    <dx:Chip
+                                                        x:Name="PlayAllSongsinAlbumView"
+                                                        Padding="5"
+                                                        HeightRequest="30"
+                                                        Icon="play.png"
+                                                        IsIconVisible="True"
+                                                        Tap="PlayAllSongsinAlbumView_Tap"
+                                                        VerticalOptions="Start" />
+                                                </dx:DXStackLayout>
+
+                                                <dx:DXStackLayout Grid.Column="1" Orientation="Horizontal">
+
+                                                    <dx:Chip
+                                                        x:Name="GoToAlbumBtn"
+                                                        Padding="4"
+                                                        BorderThickness="0"
+                                                        HorizontalOptions="Center"
+                                                        Icon="eye.png"
+                                                        IconColor="{AppThemeBinding Dark=White,
+                                                                                    Light=Black}"
+                                                        IconSize="35,35"
+                                                        IsIconVisible="True"
+                                                        Tap="GoToAlbumBtn_Tap" />
+
+
+
+                                                    <dx:Chip
+                                                        x:Name="AlbumBackBtn"
+                                                        Padding="4"
+                                                        BorderThickness="0"
+                                                        HorizontalOptions="Center"
+                                                        Icon="backa.png"
+                                                        IconColor="{AppThemeBinding Light=Black,
+                                                                                    Dark=White}"
+                                                        IconSize="35,35"
+                                                        IsIconVisible="True"
+                                                        LongPress="AlbumBackBtn_LongPress"
+                                                        LongPressCommand="{Binding Commands.ToggleExpandState, Source={x:Reference BtmBarExpander}}"
+                                                        Tap="AlbumBackBtn_Tap" />
+
+
+                                                </dx:DXStackLayout>
+                                            </Grid>
+
+                                            <dx:DataGridView
+                                                x:Name="SongAlbumSongsCV"
+                                                Grid.Row="1"
+                                                ItemsSource="{Binding SelectedAlbum.SongsInAlbum}"
+                                                Tap="SongAlbumSongsCV_Tap">
+
+                                                <dx:DataGridView.Columns>
+                                                    <dx:MultilineTextColumn Caption="Title" FieldName="Title" />
+                                                    <dx:TimeColumn
+                                                        HorizontalContentAlignment="End"
+                                                        Caption="Duration"
+                                                        DisplayFormat="mm:ss"
+                                                        FieldName="DurationFormatted" />
+                                                    <dx:NumberColumn
+                                                        HorizontalContentAlignment="Center"
+                                                        Caption="Dims"
+                                                        FieldName="PlayCompletedCount" />
+                                                    <dx:TemplateColumn Caption="Actions">
+                                                        <dx:TemplateColumn.DisplayTemplate>
+                                                            <DataTemplate x:DataType="dx:CellData">
+                                                                <dx:DXWrapLayout HorizontalOptions="Center" ItemSpacing="10">
+                                                                    <dx:Chip
+                                                                        x:Name="ViewSongDetailsChip"
+                                                                        Icon="eye.png"
+                                                                        IsIconVisible="True"
+                                                                        Tap="ViewSongDetailsChip_Tap"
+                                                                        TapCommandParameter="{Binding Item}" />
+                                                                    <dx:Chip
+                                                                        x:Name="PlayNowChip"
+                                                                        Icon="playcircle.png"
+                                                                        IsIconVisible="True"
+                                                                        Tap="PlayNowChip_Tap"
+                                                                        TapCommandParameter="{Binding Item}" />
+                                                                    <dx:Chip
+                                                                        x:Name="QueueToNextChip"
+                                                                        Icon="skipnext.png"
+                                                                        IsIconVisible="True"
+                                                                        Tap="QueueToNextChip_Tap"
+                                                                        TapCommandParameter="{Binding Item}" />
+                                                                </dx:DXWrapLayout>
+                                                            </DataTemplate>
+                                                        </dx:TemplateColumn.DisplayTemplate>
+                                                    </dx:TemplateColumn>
+                                                </dx:DataGridView.Columns>
+                                            </dx:DataGridView>
+
+                                        </Grid>
+                                    </dx:DXExpander>
+
+                                    <dx:DXExpander
+                                        x:Name="SelectedSongMenuBtm"
+                                        x:FieldModifier="Public"
+                                        IsExpanded="False">
+                                        <dx:DXExpander.Triggers>
+                                            <DataTrigger
+                                                Binding="{Binding IsExpanded, Source={x:Reference SelectedSongAlbumExp}}"
+                                                TargetType="dx:DXExpander"
+                                                Value="False">
+                                                <Setter Property="IsExpanded" Value="True" />
+                                            </DataTrigger>
+                                        </dx:DXExpander.Triggers>
+                                        <dx:DXStackLayout Margin="5,0" ItemSpacing="10">
+                                            <dx:DXStackLayout.Resources>
+                                                <ResourceDictionary>
+                                                    <Style TargetType="Label">
+                                                        <Setter Property="TextColor" Value="{AppThemeBinding Light=Black, Dark=White}" />
+                                                    </Style>
+
+                                                    <Style TargetType="dx:DXButton">
+                                                        <Setter Property="BackgroundColor" Value="Transparent" />
+                                                        <Setter Property="IconColor" Value="{AppThemeBinding Light=Black, Dark=White}" />
+                                                        <Setter Property="IconWidth" Value="25" />
+                                                        <Setter Property="IconHeight" Value="25" />
+                                                        <Setter Property="IconPlacement" Value="Left" />
+                                                        <Setter Property="CornerRadius" Value="10" />
+                                                        <Setter Property="FontSize" Value="19" />
+                                                        <Setter Property="BorderColor" Value="DarkSlateBlue" />
+                                                        <Setter Property="BorderThickness" Value="1" />
+                                                        <Setter Property="TextColor" Value="{AppThemeBinding Light=Black, Dark=White}" />
+                                                    </Style>
+                                                </ResourceDictionary>
+                                            </dx:DXStackLayout.Resources>
+
+
+                                            <Grid ColumnDefinitions="*,0.1*">
+
+                                                <dx:DXStackLayout
+                                                    HorizontalOptions="Center"
+                                                    ItemSpacing="5"
+                                                    Orientation="Horizontal">
+                                                    <dx:Chip
+                                                        Icon="play.png"
+                                                        IsIconVisible="True"
+                                                        Text="{Binding SelectedSong.PlayCompletedCount, StringFormat='Played {0} Times'}" />
+                                                    <dx:Chip
+                                                        x:Name="NextInQueueCounter"
+                                                        Icon="playlistminimalistic3.png"
+                                                        IsIconVisible="True" />
+
+
+                                                </dx:DXStackLayout>
+
+                                                <dx:Chip
+                                                    Grid.Column="1"
+                                                    Padding="4"
+                                                    BorderThickness="0"
+                                                    HorizontalOptions="Center"
+                                                    Icon="roundaltarrowdown.png"
+                                                    IconColor="{AppThemeBinding Light=Black,
+                                                                                Dark=White}"
+                                                    IconSize="35,35"
+                                                    IsIconVisible="True"
+                                                    TapCommand="{Binding Commands.ToggleExpandState, Source={x:Reference BtmBarExpander}}" />
+                                            </Grid>
+
+                                            <BoxView BackgroundColor="DarkSlateBlue" HeightRequest="1" />
+                                            <dx:DXButton
+                                                x:Name="GoToSelectedSongOverViewPage"
+                                                Padding="5"
+                                                HorizontalContentAlignment="Start"
+                                                Clicked="GoToSelectedSongOverViewPage_Clicked"
+                                                Content="{Binding SelectedSong.Title}"
+                                                Icon="musicnotess.png" />
+
+                                            <dx:DXButton
+                                                x:Name="SelectedSongArtistBtn"
+                                                Padding="10"
+                                                HorizontalContentAlignment="Start"
+                                                BorderThickness="1"
+                                                Clicked="SelectedSongArtistBtn_Clicked"
+                                                Content="{Binding SelectedSong.OtherArtistsName}"
+                                                CornerRadius="10"
+                                                Icon="artistt.png" />
+
+                                            <dx:DXButton
+                                                x:Name="GoToSelectedSongAlbumPage"
+                                                Padding="5"
+                                                HorizontalContentAlignment="Start"
+                                                Clicked="GoToSelectedSongAlbumPage_Clicked"
+                                                Content="{Binding SelectedSong.AlbumName}"
+                                                Icon="musicalbum.png" />
+
+                                            <dx:DXButton
+                                                x:Name="PlayNextBtn"
+                                                Clicked="PlayNextBtn_Clicked"
+                                                Content="Play Next"
+                                                FontSize="18" />
+
+
+                                            <dx:Chip
+                                                x:Name="ToggleFavBtn"
+                                                HeightRequest="40"
+                                                Icon="heartangle.png"
+                                                IsIconVisible="True"
+                                                LongPress="ToggleFavBtn_LongPress"
+                                                Tap="ToggleFavBtn_Tap">
+                                                <dx:Chip.Triggers>
+                                                    <DataTrigger
+                                                        Binding="{Binding SelectedSong.IsFavorite}"
+                                                        TargetType="dx:Chip"
+                                                        Value="True">
+                                                        <Setter Property="Icon" Value="heartlock.png" />
+                                                        <Setter Property="Text" Value="Unfav" />
+                                                    </DataTrigger>
+                                                    <DataTrigger
+                                                        Binding="{Binding SelectedSong.IsFavorite}"
+                                                        TargetType="dx:Chip"
+                                                        Value="False">
+                                                        <Setter Property="Icon" Value="heart.png" />
+                                                        <Setter Property="Text" Value="Fav" />
+                                                    </DataTrigger>
+                                                </dx:Chip.Triggers>
+                                            </dx:Chip>
+
+                                            <dx:Chip
+                                                x:Name="DeleteSongBtn"
+                                                Icon="delete.png"
+                                                IsIconVisible="True"
+                                                IsVisible="True"
+                                                Tap="DeleteSongBtn_Tap"
+                                                TapCommand="{Binding DeleteFileFromSystemCommand}"
+                                                TapCommandParameter="{Binding SelectedSong}"
+                                                Text="Delete Song" />
+
+                                        </dx:DXStackLayout>
+
+                                    </dx:DXExpander>
+                                </Grid>
+                            </dx:DXExpander>
+
+
+                        </Grid>
+
+
+                    </dx:DXExpander>
 
                 </Grid>
             </dx:TabViewItem>
@@ -855,489 +1577,12 @@
 
             </dx:TabViewItem>
 
+            <dx:TabViewItem HeaderText="Stats">
+                <local:GeneralStatsView x:Name="GeneralStatsTabView" BindingContext="{Binding BindingContext, Source={x:Reference myPage}}" />
+            </dx:TabViewItem>
         </dx:TabView>
 
 
-        <dx:DXExpander
-            x:Name="BtmBarMainExpander"
-            Grid.Row="3"
-            x:FieldModifier="Public"
-            CornerRadius="10">
-
-            <Grid
-                Padding="5"
-                Loaded="BtmBarGrid_Loaded"
-                RowDefinitions="*,*"
-                RowSpacing="5">
-
-
-                <dx:DXExpander x:Name="NowPlayingBtmExpander">
-
-                    <Grid x:Name="NowPlayingBtmGrid" ColumnDefinitions="0.4*,*,auto">
-
-                        <dx:DXImage
-                            x:Name="BtmBarCoverImageView"
-                            Grid.Column="0"
-                            Aspect="AspectFill"
-                            BackgroundColor="Transparent"
-                            HeightRequest="70"
-                            Loaded="BtmBarCoverImageView_Loaded"
-                            Source="{Binding CurrentPlayingSongView.CoverImagePath}"
-                            WidthRequest="70"
-                            ZIndex="0">
-                            <dx:DXImage.Triggers>
-                                <DataTrigger
-                                    Binding="{Binding CurrentPlayingSongView.IsFavorite}"
-                                    TargetType="dx:DXImage"
-                                    Value="True">
-                                    <Setter Property="Opacity" Value="0.7" />
-                                </DataTrigger>
-                                <DataTrigger
-                                    Binding="{Binding CurrentPlayingSongView.IsFavorite}"
-                                    TargetType="dx:DXImage"
-                                    Value="False">
-                                    <Setter Property="Opacity" Value="1" />
-                                </DataTrigger>
-                            </dx:DXImage.Triggers>
-                        </dx:DXImage>
-                        <Label
-                            Margin="-5,-5,0,0"
-                            HorizontalOptions="Start"
-                            Rotation="320"
-                            Text="❤️"
-                            VerticalOptions="Start"
-                            ZIndex="1">
-                            <Label.Triggers>
-                                <DataTrigger
-                                    Binding="{Binding CurrentPlayingSongView.IsFavorite}"
-                                    TargetType="Label"
-                                    Value="True">
-                                    <Setter Property="IsVisible" Value="True" />
-                                </DataTrigger>
-                                <DataTrigger
-                                    Binding="{Binding CurrentPlayingSongView.IsFavorite}"
-                                    TargetType="Label"
-                                    Value="False">
-                                    <Setter Property="IsVisible" Value="False" />
-                                </DataTrigger>
-                            </Label.Triggers>
-                        </Label>
-
-
-                        <dx:DXStackLayout
-                            x:Name="MiddleGridSL"
-                            Grid.Column="1"
-                            Margin="5,0,0,0"
-                            Orientation="Vertical"
-                            VerticalOptions="Center">
-                            <dx:DXStackLayout.GestureRecognizers>
-                                <SwipeGestureRecognizer
-                                    x:Name="BtmBarMiddleGridSwipe"
-                                    Command="{Binding Commands.Expand, Source={x:Reference BtmBarExpander}}"
-                                    Direction="Up"
-                                    Swiped="BtmBarMiddleGridSwipe_Swiped" />
-                            </dx:DXStackLayout.GestureRecognizers>
-                            <dx:DXButton
-                                Padding="0,0"
-                                HorizontalContentAlignment="Start"
-                                BackgroundColor="Transparent"
-                                CornerRadius="5"
-                                PressedBackgroundColor="{Binding CurrentPlaySongDominantColor}"
-                                ShowContent="True"
-                                ShowIcon="{Binding CurrentPlayingSongView.IsFavorite}"
-                                Tap="CurrentPlayingTitleChip_Tap">
-
-
-
-                                <Label
-                                    x:Name="CurrentPlayingTitleChip"
-                                    Padding="2"
-                                    BackgroundColor="Transparent"
-                                    FontAttributes="Bold"
-                                    FontSize="16"
-                                    HorizontalOptions="Start"
-                                    Text="{Binding CurrentPlayingSongView.Title}"
-                                    TextColor="DarkSlateBlue" />
-
-
-                            </dx:DXButton>
-
-                            <dx:Chip
-                                x:Name="CurrentPlayingArtistChip"
-                                Padding="2"
-                                BorderThickness="0"
-                                FontSize="13"
-                                HorizontalOptions="Start"
-                                LongPress="CurrentPlayingArtistChip_LongPress"
-                                Opacity="0.7"
-                                Tap="CurrentPlayingArtistChip_Tap"
-                                TapCommand="{Binding Commands.ToggleExpandState, Source={x:Reference BtmBarExpander}}"
-                                Text="{Binding CurrentPlayingSongView.OtherArtistsName}"
-                                TextColor="DarkSlateBlue" />
-
-
-
-
-                            <dx:DXSlider
-                                Grid.Row="1"
-                                Grid.RowSpan="3"
-                                IsVisible="{Binding IsDimmerPlaying}"
-                                MaxValue="100"
-                                MinValue="0"
-                                VerticalOptions="End"
-                                Value="{Binding CurrentTrackPositionPercentage}">
-                                <dx:DXSlider.TrackAppearance>
-                                    <dx:DXSliderTrackAppearance
-                                        ActiveBackgroundColor="DarkSlateBlue"
-                                        BackgroundColor="Transparent"
-                                        Thickness="8" />
-                                </dx:DXSlider.TrackAppearance>
-                                <dx:DXSlider.ThumbAppearance>
-
-                                    <dx:DXSliderThumbAppearance
-                                        Width="0"
-                                        Height="2"
-                                        BackgroundColor="{Binding CurrentPlaySongDominantColor}"
-                                        BorderColor="DarkSlateBlue"
-                                        BorderThickness="0"
-                                        PressedHeight="20"
-                                        PressedWidth="20" />
-                                </dx:DXSlider.ThumbAppearance>
-                            </dx:DXSlider>
-                        </dx:DXStackLayout>
-
-                        <dx:DXStackLayout
-                            Grid.Column="2"
-                            HorizontalOptions="End"
-                            ItemSpacing="5"
-                            Orientation="Horizontal"
-                            VerticalOptions="Center">
-                            <dx:DXStackLayout.GestureRecognizers>
-                                <SwipeGestureRecognizer Command="{Binding Commands.Expand, Source={x:Reference BtmBarExpander}}" Direction="Up" />
-                            </dx:DXStackLayout.GestureRecognizers>
-                            <dx:DXButton
-                                x:Name="PreviousBtn"
-                                Padding="5"
-                                BackgroundColor="Transparent"
-                                BorderThickness="0"
-                                Command="{Binding PreviousTrackCommand}"
-                                Icon="skipprevious.png"
-                                IconColor="DarkSlateBlue"
-                                IconHeight="40"
-                                IconWidth="40"
-                                ShowIcon="True">
-                                <dx:DXButton.CommandParameter>
-                                    <x:Boolean>False</x:Boolean>
-                                </dx:DXButton.CommandParameter>
-                            </dx:DXButton>
-
-                            <dx:DXButton
-                                x:Name="PlayPauseBtn"
-                                Padding="0"
-                                BackgroundColor="Transparent"
-                                BorderColor="{Binding CurrentPlaySongDominantColor}"
-                                BorderThickness="0"
-                                Command="{Binding PlayPauseToggleCommand}"
-                                Icon="play.png"
-                                IconColor="DarkSlateBlue"
-                                IconHeight="40"
-                                IconWidth="40"
-                                ShowIcon="True">
-
-
-
-                                <dx:DXButton.Triggers>
-                                    <DataTrigger
-                                        Binding="{Binding IsDimmerPlaying}"
-                                        TargetType="dx:DXButton"
-                                        Value="true">
-                                        <Setter Property="Icon" Value="pause.png" />
-                                    </DataTrigger>
-
-                                    <DataTrigger
-                                        Binding="{Binding IsDimmerPlaying}"
-                                        TargetType="dx:DXButton"
-                                        Value="false">
-                                        <Setter Property="Icon" Value="play.png" />
-                                    </DataTrigger>
-                                </dx:DXButton.Triggers>
-                            </dx:DXButton>
-
-
-
-
-                            <dx:DXButton
-                                x:Name="NextBtn"
-                                Padding="0"
-                                BackgroundColor="Transparent"
-                                BorderThickness="0"
-                                Command="{Binding NextTrackCommand}"
-                                Icon="skipnext.png"
-                                IconColor="DarkSlateBlue"
-                                IconHeight="40"
-                                IconWidth="40"
-                                ShowIcon="True">
-                                <dx:DXButton.CommandParameter>
-                                    <x:Boolean>False</x:Boolean>
-                                </dx:DXButton.CommandParameter>
-                            </dx:DXButton>
-                        </dx:DXStackLayout>
-                    </Grid>
-                </dx:DXExpander>
-
-
-
-
-                <dx:DXExpander
-                    x:Name="BtmBarExpander"
-                    Grid.Row="1"
-                    Grid.ColumnSpan="3"
-                    x:FieldModifier="Public"
-                    IsExpanded="False">
-                    <Grid>
-
-                        <dx:DXExpander
-                            x:Name="SelectedSongAlbumExp"
-                            Grid.Row="1"
-                            Padding="5"
-                            x:FieldModifier="Public"
-                            BackgroundColor="Transparent"
-                            CornerRadius="10"
-                            IsExpanded="False"
-                            MaximumHeightRequest="300">
-                            <Grid RowDefinitions="auto,*">
-
-                                <Grid ColumnDefinitions="*,0.1*">
-
-                                    <dx:DXStackLayout
-                                        Grid.Row="0"
-                                        HorizontalOptions="Center"
-                                        ItemSpacing="10"
-                                        Orientation="Horizontal">
-                                        <Label
-                                            FontAttributes="Bold"
-                                            FontFamily="AleySans"
-                                            FontSize="26"
-                                            Text="{Binding SelectedSong.AlbumName}"
-                                            TextColor="{Binding CurrentPlaySongContrastingTextColor}" />
-
-                                        <dx:Chip
-                                            x:Name="PlayAllSongsinAlbumView"
-                                            Padding="5"
-                                            HeightRequest="30"
-                                            Icon="play.png"
-                                            IsIconVisible="True"
-                                            Tap="PlayAllSongsinAlbumView_Tap"
-                                            VerticalOptions="Start" />
-                                    </dx:DXStackLayout>
-
-                                    <dx:Chip
-                                        Grid.Column="1"
-                                        Padding="4"
-                                        BorderThickness="0"
-                                        HorizontalOptions="Center"
-                                        Icon="roundaltarrowdown.png"
-                                        IconColor="{Binding CurrentPlaySongContrastingTextColor}"
-                                        IconSize="35,35"
-                                        IsIconVisible="True"
-                                        TapCommand="{Binding Commands.ToggleExpandState, Source={x:Reference BtmBarExpander}}" />
-                                </Grid>
-
-                                <dx:DXCollectionView
-                                    x:Name="SongAlbumSongsCV"
-                                    Grid.Row="1"
-                                    ItemSeparatorColor="{Binding CurrentPlaySongDominantColor}"
-                                    ItemSeparatorThickness="1"
-                                    ItemSpacing="5"
-                                    ItemsSource="{Binding SelectedAlbum.SongsInAlbum}"
-                                    RippleColor="{Binding CurrentPlaySongContrastingTextColor}"
-                                    Tap="SongAlbumSongsCV_Tap"
-                                    UseRippleEffect="True">
-                                    <dx:DXCollectionView.HeaderTemplate>
-                                        <DataTemplate>
-                                            <mdc:RichLabel>
-                                                <mdc:InlineText Text="{Binding SelectedAlbum.Name}" />
-                                                <mdc:InlineText Text="{Binding SelectedSong.Album.SongsInAlbum.Count}" />
-                                            </mdc:RichLabel>
-                                        </DataTemplate>
-                                    </dx:DXCollectionView.HeaderTemplate>
-                                    <dx:DXCollectionView.ItemTemplate>
-                                        <DataTemplate x:DataType="models:SongModelView">
-                                            <FlexLayout JustifyContent="SpaceBetween">
-                                                <dx:DXStackLayout>
-                                                    <Label FontSize="20" Text="{Binding Title}" />
-                                                    <Label FontAttributes="Italic" Text="{Binding OtherArtistsName}" />
-                                                </dx:DXStackLayout>
-
-                                                <dx:DXStackLayout ItemSpacing="5" Orientation="Horizontal">
-                                                    <dx:Chip
-                                                        x:Name="ViewSong"
-                                                        IsVisible="True"
-                                                        Text="View" />
-                                                    <dx:Chip
-                                                        x:Name="PlayNext"
-                                                        Tap="PlayNext_Tap"
-                                                        TapCommandParameter="{Binding .}"
-                                                        Text="Play Next" />
-                                                    <dx:Chip
-                                                        x:Name="AddToNext"
-                                                        Tap="AddToNext_Tap"
-                                                        TapCommandParameter="{Binding .}"
-                                                        Text="Add to Next" />
-                                                </dx:DXStackLayout>
-                                            </FlexLayout>
-                                        </DataTemplate>
-                                    </dx:DXCollectionView.ItemTemplate>
-                                </dx:DXCollectionView>
-
-                            </Grid>
-                        </dx:DXExpander>
-                        <dx:DXExpander
-                            x:Name="SelectedSongMenuBtm"
-                            x:FieldModifier="Public"
-                            IsExpanded="False">
-                            <dx:DXExpander.Triggers>
-                                <DataTrigger
-                                    Binding="{Binding IsExpanded, Source={x:Reference SelectedSongAlbumExp}}"
-                                    TargetType="dx:DXExpander"
-                                    Value="False">
-                                    <Setter Property="IsExpanded" Value="True" />
-                                </DataTrigger>
-                            </dx:DXExpander.Triggers>
-                            <dx:DXStackLayout Margin="5,0" ItemSpacing="10">
-                                <dx:DXStackLayout.Resources>
-                                    <ResourceDictionary>
-                                        <Style TargetType="Label">
-                                            <Setter Property="TextColor" Value="{AppThemeBinding Light=Black, Dark=White}" />
-                                        </Style>
-
-                                        <Style TargetType="dx:DXButton">
-                                            <Setter Property="BackgroundColor" Value="Transparent" />
-                                            <Setter Property="IconColor" Value="{AppThemeBinding Light=Black, Dark=White}" />
-                                            <Setter Property="IconWidth" Value="25" />
-                                            <Setter Property="IconHeight" Value="25" />
-                                            <Setter Property="IconPlacement" Value="Left" />
-                                            <Setter Property="CornerRadius" Value="10" />
-                                            <Setter Property="FontSize" Value="19" />
-                                            <Setter Property="BorderColor" Value="DarkSlateBlue" />
-                                            <Setter Property="BorderThickness" Value="1" />
-                                            <Setter Property="TextColor" Value="{AppThemeBinding Light=Black, Dark=White}" />
-                                        </Style>
-                                    </ResourceDictionary>
-                                </dx:DXStackLayout.Resources>
-
-
-                                <Grid ColumnDefinitions="*,0.1*">
-
-                                    <dx:DXStackLayout
-                                        HorizontalOptions="Center"
-                                        ItemSpacing="5"
-                                        Orientation="Horizontal">
-                                        <dx:Chip
-                                            Icon="play.png"
-                                            IsIconVisible="True"
-                                            Text="{Binding SelectedSong.PlayCompletedCount, StringFormat='Played {0} Times'}" />
-                                        <dx:Chip
-                                            x:Name="NextInQueueCounter"
-                                            Icon="playlistminimalistic3.png"
-                                            IsIconVisible="True" />
-
-
-                                    </dx:DXStackLayout>
-
-                                    <dx:Chip
-                                        Grid.Column="1"
-                                        Padding="4"
-                                        BorderThickness="0"
-                                        HorizontalOptions="Center"
-                                        Icon="roundaltarrowdown.png"
-                                        IconColor="{AppThemeBinding Light=Black,
-                                                                    Dark=White}"
-                                        IconSize="35,35"
-                                        IsIconVisible="True"
-                                        TapCommand="{Binding Commands.ToggleExpandState, Source={x:Reference BtmBarExpander}}" />
-                                </Grid>
-
-                                <BoxView BackgroundColor="DarkSlateBlue" HeightRequest="1" />
-                                <dx:DXButton
-                                    x:Name="GoToSelectedSongOverViewPage"
-                                    Padding="5"
-                                    HorizontalContentAlignment="Start"
-                                    Clicked="GoToSelectedSongOverViewPage_Clicked"
-                                    Content="{Binding SelectedSong.Title}"
-                                    Icon="musicnotess.png" />
-
-                                <dx:DXButton
-                                    x:Name="SelectedSongArtistBtn"
-                                    Padding="10"
-                                    HorizontalContentAlignment="Start"
-                                    BorderThickness="1"
-                                    Clicked="SelectedSongArtistBtn_Clicked"
-                                    Content="{Binding SelectedSong.OtherArtistsName}"
-                                    CornerRadius="10"
-                                    Icon="artistt.png" />
-
-                                <dx:DXButton
-                                    x:Name="GoToSelectedSongAlbumPage"
-                                    Padding="5"
-                                    HorizontalContentAlignment="Start"
-                                    Clicked="GoToSelectedSongAlbumPage_Clicked"
-                                    Content="{Binding SelectedSong.AlbumName}"
-                                    Icon="musicalbum.png" />
-
-                                <dx:DXButton
-                                    x:Name="PlayNextBtn"
-                                    Clicked="PlayNextBtn_Clicked"
-                                    Content="Play Next"
-                                    FontSize="18" />
-
-
-                                <dx:Chip
-                                    x:Name="ToggleFavBtn"
-                                    HeightRequest="40"
-                                    Icon="heartangle.png"
-                                    IsIconVisible="True"
-                                    LongPress="ToggleFavBtn_LongPress"
-                                    Tap="ToggleFavBtn_Tap">
-                                    <dx:Chip.Triggers>
-                                        <DataTrigger
-                                            Binding="{Binding SelectedSong.IsFavorite}"
-                                            TargetType="dx:Chip"
-                                            Value="True">
-                                            <Setter Property="Icon" Value="heartlock.png" />
-                                            <Setter Property="Text" Value="Unfav" />
-                                        </DataTrigger>
-                                        <DataTrigger
-                                            Binding="{Binding SelectedSong.IsFavorite}"
-                                            TargetType="dx:Chip"
-                                            Value="False">
-                                            <Setter Property="Icon" Value="heart.png" />
-                                            <Setter Property="Text" Value="Fav" />
-                                        </DataTrigger>
-                                    </dx:Chip.Triggers>
-                                </dx:Chip>
-
-                                <dx:Chip
-                                    x:Name="DeleteSongBtn"
-                                    Icon="delete.png"
-                                    IsIconVisible="True"
-                                    IsVisible="True"
-                                    Tap="DeleteSongBtn_Tap"
-                                    TapCommand="{Binding DeleteFileFromSystemCommand}"
-                                    TapCommandParameter="{Binding SelectedSong}"
-                                    Text="Delete Song" />
-
-                            </dx:DXStackLayout>
-
-                        </dx:DXExpander>
-                    </Grid>
-                </dx:DXExpander>
-
-
-            </Grid>
-
-
-        </dx:DXExpander>
         <dx:BottomSheet
             x:Name="FilterSortBottomSheet"
             AllowDismiss="True"
