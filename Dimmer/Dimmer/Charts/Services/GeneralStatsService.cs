@@ -1,20 +1,21 @@
-﻿using System;
-using System.Collections.Generic;
-using System.Text;
-using static Parse.LiveQuery.Subscription;
+﻿using System.Diagnostics;
+using System.Reactive.Concurrency;
+using System.Reactive.Linq;
+using System.Reactive.Subjects;
+using DynamicData;
+using Realms;
 
 namespace Dimmer.Charts.Services;
 
 public enum DateRangeFilter
 {
-    
     AllTime,
     Today,
     Last7Days,
     Last15Days,
     Last30Days,
-    Last365Days,
     Last90Days,
+    Last365Days
 }
 
 public class GeneralStatsService
@@ -22,7 +23,10 @@ public class GeneralStatsService
     private readonly IRealmFactory _realmF;
     private readonly Realm _mainThreadRealm;
     private readonly BehaviorSubject<DateRangeFilter> _dateFilter = new(DateRangeFilter.AllTime);
+    private readonly BehaviorSubject<bool> _isLoading = new(false);
+
     public void SetDateFilter(DateRangeFilter filter) => _dateFilter.OnNext(filter);
+    public IObservable<bool> IsLoading => _isLoading.AsObservable();
 
     // 6 Common
     public IObservable<TextStat> TotalTime { get; }
@@ -32,7 +36,7 @@ public class GeneralStatsService
     public IObservable<IReadOnlyList<TrendStat>> MonthlyTrend { get; }
     public IObservable<TextStat> Lifespan { get; }
 
-    // 10 Distinct + Leaderboards
+    // 7 Core Distinct
     public IObservable<TextStat> IntrovertExtrovertScore { get; }
     public IObservable<TextStat> SkipToCompletionRatio { get; }
     public IObservable<TextStat> CenterOfGravityYear { get; }
@@ -41,6 +45,17 @@ public class GeneralStatsService
     public IObservable<TextStat> Adventurousness { get; }
     public IObservable<TextStat> LibraryChurn { get; }
 
+    // 8 Library Character & Health Metrics (Previously hidden!)
+    public IObservable<TextStat> StalenessIndex { get; }
+    public IObservable<TextStat> CoreAnchor { get; }
+    public IObservable<TextStat> FlowDisruptor { get; }
+    public IObservable<TextStat> BpmRange { get; }
+    public IObservable<TextStat> InstrumentalRatio { get; }
+    public IObservable<TextStat> DefiningEra { get; }
+    public IObservable<TextStat> LibraryScale { get; }
+    public IObservable<TextStat> AvgTrackLength { get; }
+
+    // Leaderboards & Health
     public IObservable<IReadOnlyList<LeaderboardItem>> TopSongs { get; }
     public IObservable<IReadOnlyList<LeaderboardItem>> TopArtists { get; }
     public IObservable<IReadOnlyList<LeaderboardItem>> MusicalTrinity { get; }
@@ -52,15 +67,33 @@ public class GeneralStatsService
     {
         _realmF = realmF;
         _mainThreadRealm = _realmF.GetRealmInstance();
-        var dbChangeSignal = _mainThreadRealm.All<DimmerPlayEvent>().AsObservableChangeSet().Select(_ => true);
+
+        var dbChangeSignal = _mainThreadRealm.All<DimmerPlayEvent>()
+            .AsObservableChangeSet()
+            .ObserveOn(RxSchedulers.UI)
+            .Select(_ => true);
 
         var snapshotStream = Observable.CombineLatest(dbChangeSignal, _dateFilter, (_, f) => f)
-            .Throttle(TimeSpan.FromMilliseconds(500))
-            .Select(filter => Observable.FromAsync(() => Task.Run(() =>
+            .Throttle(TimeSpan.FromMilliseconds(350), RxSchedulers.UI)
+            .Do(_ => _isLoading.OnNext(true))
+            .ObserveOn(TaskPoolScheduler.Default)
+            .Select(filter =>
             {
-                using var bgRealm = _realmF.GetRealmInstance();
-                return CalculateSnapshot(bgRealm, filter);
-            }))).Switch().Publish().RefCount();
+                try
+                {
+                    using var bgRealm = _realmF.GetRealmInstance();
+                    return CalculateSnapshot(bgRealm, filter);
+                }
+                catch (Exception ex)
+                {
+                    Debug.WriteLine($"[GeneralStatsService] Error: {ex}");
+                    return GeneralSnapshot.Empty();
+                }
+            })
+            .ObserveOn(RxSchedulers.UI)
+            .Do(_ => _isLoading.OnNext(false))
+            .Publish()
+            .RefCount();
 
         TotalTime = snapshotStream.Select(s => s.TotalTime).ObserveOn(RxSchedulers.UI);
         PlaySkipRatio = snapshotStream.Select(s => s.PlaySkipRatio).ObserveOn(RxSchedulers.UI);
@@ -77,6 +110,15 @@ public class GeneralStatsService
         Adventurousness = snapshotStream.Select(s => s.Adventurous).ObserveOn(RxSchedulers.UI);
         LibraryChurn = snapshotStream.Select(s => s.Churn).ObserveOn(RxSchedulers.UI);
 
+        StalenessIndex = snapshotStream.Select(s => s.StaleStat).ObserveOn(RxSchedulers.UI);
+        CoreAnchor = snapshotStream.Select(s => s.AnchorStat).ObserveOn(RxSchedulers.UI);
+        FlowDisruptor = snapshotStream.Select(s => s.DisruptorStat).ObserveOn(RxSchedulers.UI);
+        BpmRange = snapshotStream.Select(s => s.Bpm).ObserveOn(RxSchedulers.UI);
+        InstrumentalRatio = snapshotStream.Select(s => s.InstrumentalStat).ObserveOn(RxSchedulers.UI);
+        DefiningEra = snapshotStream.Select(s => s.DecadeStat).ObserveOn(RxSchedulers.UI);
+        LibraryScale = snapshotStream.Select(s => s.SizeStat).ObserveOn(RxSchedulers.UI);
+        AvgTrackLength = snapshotStream.Select(s => s.AvgLengthStat).ObserveOn(RxSchedulers.UI);
+
         TopSongs = snapshotStream.Select(s => s.TopSongs).ObserveOn(RxSchedulers.UI);
         TopArtists = snapshotStream.Select(s => s.TopArtists).ObserveOn(RxSchedulers.UI);
         MusicalTrinity = snapshotStream.Select(s => s.Trinity).ObserveOn(RxSchedulers.UI);
@@ -87,81 +129,418 @@ public class GeneralStatsService
 
     private GeneralSnapshot CalculateSnapshot(Realm bgRealm, DateRangeFilter filter)
     {
-        var cutoff = filter switch { DateRangeFilter.Today => DateTimeOffset.UtcNow.Date, DateRangeFilter.Last7Days => DateTimeOffset.UtcNow.AddDays(-7), DateRangeFilter.Last30Days => DateTimeOffset.UtcNow.AddDays(-30), DateRangeFilter.Last365Days => DateTimeOffset.UtcNow.AddYears(-1), _ => DateTimeOffset.MinValue };
-        var allEvents = bgRealm.All<DimmerPlayEvent>().ToList();
-        var periodEvents = cutoff == DateTimeOffset.MinValue ? allEvents : allEvents.Where(e => e.EventDate >= cutoff).ToList();
+        var nowLocal = DateTimeOffset.Now;
+        var cutoff = filter switch
+        {
+            DateRangeFilter.Today => new DateTimeOffset(nowLocal.Date, nowLocal.Offset),
+            DateRangeFilter.Last7Days => nowLocal.AddDays(-7),
+            DateRangeFilter.Last15Days => nowLocal.AddDays(-15),
+            DateRangeFilter.Last30Days => nowLocal.AddDays(-30),
+            DateRangeFilter.Last90Days => nowLocal.AddDays(-90),
+            DateRangeFilter.Last365Days => nowLocal.AddYears(-1),
+            _ => DateTimeOffset.MinValue
+        };
+
+        var allEvents = bgRealm.All<DimmerPlayEvent>().OrderBy(e => e.DatePlayed).ToList();
+        var periodEvents = cutoff == DateTimeOffset.MinValue
+            ? allEvents
+            : allEvents.Where(e => (e.EventDate) >= cutoff).ToList();
+
+        var allAnalyzed = PlayEventAnalyzer.Analyze(allEvents);
+        var periodAnalyzed = PlayEventAnalyzer.Analyze(periodEvents);
+
         var allSongs = bgRealm.All<SongModel>().ToList();
+        var songMap = allSongs.ToDictionary(s => s.Id);
+
+        var allPlayCountBySong = allAnalyzed.Plays
+            .Where(e => e.SongId.HasValue)
+            .GroupBy(e => e.SongId!.Value)
+            .ToDictionary(g => g.Key, g => g.Count());
+
+        var allSkipCountBySong = allAnalyzed.AllSkips
+            .Where(e => e.SongId.HasValue)
+            .GroupBy(e => e.SongId!.Value)
+            .ToDictionary(g => g.Key, g => g.Count());
 
         // 1 & 2. Introvert & SkipRatio
         int introvert = allSongs.Count(s => s.DurationInSeconds > 300 || !s.HasLyrics);
-        var introExtro = new TextStat("Intro/Extrovert", allSongs.Count > 0 ? $"{((double)introvert / allSongs.Count) * 100:F0}% Introvert" : "N/A");
-        double skips = periodEvents.Count(e => e.PlayType == 5);
-        double comps = periodEvents.Count(e => e.PlayType == 3);
-        var skipRatio = new TextStat("Global Skip Ratio", comps > 0 ? $"{skips / comps:F2}" : "0");
+        var introExtro = new TextStat(
+            "Listener Vibe",
+            allSongs.Count > 0 ? $"{((double)introvert / allSongs.Count) * 100:F0}% Introvert" : "N/A",
+            "Long (>5m) or instrumental tracks");
 
-        // 3 & 4. Gravity & Decade
-        var years = periodEvents.Select(e => bgRealm.Find<SongModel>(e.SongId)?.ReleaseYear).Where(y => y.HasValue).ToList();
-        var centerYear = new TextStat("Center of Gravity", years.Count != 0 ? Math.Round(years.Average(y => y!.Value)).ToString() : "N/A");
-        var decade = years.Select(y => (y!.Value / 10) * 10).GroupBy(d => d).OrderByDescending(g => g.Count()).FirstOrDefault();
-        var primDecade = new TextStat("Primary Decade", decade != null ? $"{decade.Key}s" : "N/A");
+        double skips = periodAnalyzed.AllSkips.Count;
+        double plays = periodAnalyzed.Plays.Count;
+        var skipRatio = new TextStat(
+            "Skip-to-Complete",
+            plays > 0 ? $"{skips / plays:F2}" : "0.00",
+            $"{skips:F0} skips vs {plays:F0} plays");
 
-        // 5. Pareto
-        var artPlays = periodEvents.Where(e => e.PlayType == 0).GroupBy(e => bgRealm.Find<SongModel>(e.SongId)?.Artist?.Id).Where(g => g.Key != null).Select(g => g.Count()).OrderByDescending(c => c).ToList();
-        double pPct = artPlays.Count != 0 ? (double)artPlays.Take(Math.Max(1, (int)(artPlays.Count * 0.2))).Sum() / artPlays.Sum() * 100 : 0;
-        var pareto = new TextStat("Pareto (80/20)", $"{pPct:F1}%", "Plays from top 20% artists");
+        // 3 & 4. Center of Gravity & Primary Decade (Plays only)
+        var years = periodAnalyzed.Plays
+            .Where(e => e.SongId.HasValue && songMap.TryGetValue(e.SongId.Value, out var s) && s.ReleaseYear is > 0)
+            .Select(e => songMap[e.SongId!.Value].ReleaseYear!.Value)
+            .ToList();
 
-        // 6 & 7. Adv & Churn
-        var adv = new TextStat("Adventurousness", $"{allEvents.GroupBy(e => e.SongId).Count(g => g.Count() == 1)} tracks", "Songs played exactly once");
-        var churn = new TextStat("Library Churn", $"+{allSongs.Count(s => s.DateCreated > DateTimeOffset.UtcNow.AddDays(-30))}", "Songs added in last 30 days");
+        var centerYear = new TextStat(
+            "Center of Gravity",
+            years.Count != 0 ? Math.Round(years.Average()).ToString() : "N/A",
+            "Weighted average release year played");
 
-        // Leaderboards
-        var topSongs = periodEvents.Where(e => e.PlayType == 0 && e.SongId.HasValue).GroupBy(e => e.SongId!.Value).OrderByDescending(g => g.Count()).Take(10).Select((g, i) => new LeaderboardItem($"#{i + 1}", bgRealm.Find<SongModel>(g.Key)?.Title ?? "Ukn", $"{g.Count()} plays", "")).ToList();
-        var topArtistsObj = periodEvents.Where(e => e.PlayType == 0 && e.SongId.HasValue).GroupBy(e => bgRealm.Find<SongModel>(e.SongId.Value)?.Artist).Where(g => g.Key != null).OrderByDescending(g => g.Count()).Take(10).ToList();
-        var topArt = topArtistsObj.Select((g, i) => new LeaderboardItem($"#{i + 1}", g.Key.Name, $"{g.Count()} plays", g.Key.ImagePath)).ToList();
-        var trinity = topArt.Take(3).Select((a, i) => new LeaderboardItem($"Pillar {i + 1}", a.Name, "")).ToList();
-        var forgot = allSongs.Where(s => s.PlayHistory.Count > 10 && s.PlayHistory.Max(p => p.DatePlayed) < DateTimeOffset.UtcNow.AddMonths(-6)).Take(10).Select((s, i) => new LeaderboardItem($"#{i + 1}", s.Title, "Long lost", s.CoverImagePath)).ToList();
-        var fibs = new HashSet<int> { 1, 2, 3, 5, 8, 13, 21, 34, 55 };
-        var startD = allEvents.Count != 0 ? allEvents.Min(e => e.DatePlayed) : DateTimeOffset.UtcNow;
-        var fibArt = allEvents.GroupBy(e => bgRealm.Find<SongModel>(e.SongId)?.Artist).Where(g => g.Key != null && fibs.Contains((int)(g.Min(e => e.DatePlayed) - startD).TotalDays)).Select(g => new LeaderboardItem("", g.Key.Name, $"Day {(int)(g.Min(e => e.DatePlayed) - startD).TotalDays}")).ToList();
+        var decade = years.Select(y => (y / 10) * 10)
+            .GroupBy(d => d)
+            .OrderByDescending(g => g.Count())
+            .FirstOrDefault();
+        var primDecade = new TextStat(
+            "Primary Decade",
+            decade != null ? $"{decade.Key}s" : "N/A",
+            decade != null ? $"{decade.Count()} plays in this era" : "");
 
+        // 5. Pareto (80/20, Plays only)
+        var artPlays = periodAnalyzed.Plays
+            .Where(e => e.SongId.HasValue && songMap.TryGetValue(e.SongId.Value, out var s) && s.Artist != null)
+            .GroupBy(e => songMap[e.SongId!.Value].Artist!.Id)
+            .Select(g => g.Count())
+            .OrderByDescending(c => c)
+            .ToList();
+        double pPct = artPlays.Count != 0
+            ? (double)artPlays.Take(Math.Max(1, (int)(artPlays.Count * 0.2))).Sum() / artPlays.Sum() * 100
+            : 0;
+        var pareto = new TextStat("Pareto (80/20)", $"{pPct:F1}%", "Plays from top 20% of artists");
 
-        // 1. Staleness Index (Plays of older songs vs newly added songs)
+        // 6 & 7. Adventurousness & Churn (Plays only)
+        var adv = new TextStat(
+            "Adventurousness",
+            $"{allPlayCountBySong.Count(kv => kv.Value == 1)} tracks",
+            "Songs completed exactly once");
+        var churn = new TextStat(
+            "Library Churn",
+            $"+{allSongs.Count(s => s.DateCreated > DateTimeOffset.UtcNow.AddDays(-30))}",
+            "Songs added in last 30 days");
+
+        // Leaderboards (Plays only)
+        var topSongs = periodAnalyzed.Plays
+            .Where(e => e.SongId.HasValue && songMap.ContainsKey(e.SongId.Value))
+            .GroupBy(e => e.SongId!.Value)
+            .OrderByDescending(g => g.Count())
+            .Take(10)
+            .Select((g, i) =>
+            {
+                var song = songMap[g.Key];
+                return new LeaderboardItem($"#{i + 1}", song.Title, $"{g.Count()} plays", song.CoverImagePath);
+            })
+            .ToList();
+
+        var topArtistsObj = periodAnalyzed.Plays
+            .Where(e => e.SongId.HasValue && songMap.TryGetValue(e.SongId.Value, out var s) && s.Artist != null)
+            .GroupBy(e => songMap[e.SongId!.Value].Artist!.Id)
+            .OrderByDescending(g => g.Count())
+            .Take(10)
+            .ToList();
+
+        var topArt = topArtistsObj
+            .Select((g, i) =>
+            {
+                var artist = songMap[g.First().SongId!.Value].Artist!;
+                return new LeaderboardItem($"#{i + 1}", artist.Name, $"{g.Count()} plays", artist.ImagePath);
+            })
+            .ToList();
+
+        var trinity = topArt
+            .Take(3)
+            .Select((a, i) => new LeaderboardItem($"Pillar {i + 1}", a.Name, a.SubValue, a.ImagePath))
+            .ToList();
+
+        var sixMonthsAgo = DateTimeOffset.UtcNow.AddMonths(-6);
+        var lastPlayBySong = allAnalyzed.Plays
+            .Where(e => e.SongId.HasValue)
+            .GroupBy(e => e.SongId!.Value)
+            .ToDictionary(g => g.Key, g => g.Max(p => p.DatePlayed));
+
+        var forgot = allSongs
+            .Where(s => allPlayCountBySong.GetValueOrDefault(s.Id) > 10 &&
+                        lastPlayBySong.TryGetValue(s.Id, out var lp) && lp < sixMonthsAgo)
+            .OrderByDescending(s => allPlayCountBySong.GetValueOrDefault(s.Id))
+            .Take(10)
+            .Select((s, i) => new LeaderboardItem($"#{i + 1}", s.Title, $"{allPlayCountBySong[s.Id]} past plays", s.CoverImagePath))
+            .ToList();
+
+        var fibs = new HashSet<int> { 1, 2, 3, 5, 8, 13, 21, 34, 55, 89, 144, 233, 377, 610 };
+        var startD = allAnalyzed.Plays.Count != 0 ? allAnalyzed.Plays[0].DatePlayed : DateTimeOffset.UtcNow;
+        var fibArt = allAnalyzed.Plays
+            .Where(e => e.SongId.HasValue && songMap.TryGetValue(e.SongId.Value, out var s) && s.Artist != null)
+            .GroupBy(e => songMap[e.SongId!.Value].Artist!.Id)
+            .Select(g => new
+            {
+                Artist = songMap[g.First().SongId!.Value].Artist!,
+                Day = (int)(g.Min(e => e.DatePlayed) - startD).TotalDays
+            })
+            .Where(x => fibs.Contains(x.Day))
+            .OrderBy(x => x.Day)
+            .Select((x, i) => new LeaderboardItem($"#{i + 1}", x.Artist.Name, $"Discovered Day {x.Day}", x.Artist.ImagePath))
+            .ToList();
+
+        // 8 Library Character Stats (Plays & Skips)
         var thirtyDaysAgo = DateTimeOffset.UtcNow.AddDays(-30);
-        var oldSongs = allSongs.Where(s => s.DateCreated < thirtyDaysAgo).Select(s => s.Id).ToHashSet();
-        int oldPlays =allEvents.Count(e => e.SongId.HasValue && oldSongs.Contains(e.SongId.Value));
-        var staleStat = new TextStat("Staleness Index",allEvents.Count > 0 ? $"{((double)oldPlays /allEvents.Count) * 100:F0}%" : "0%", "Plays belonging to older tracks");
+        var oldSongIds = allSongs.Where(s => s.DateCreated < thirtyDaysAgo).Select(s => s.Id).ToHashSet();
+        int oldPlays = allAnalyzed.Plays.Count(e => e.SongId.HasValue && oldSongIds.Contains(e.SongId.Value));
+        var staleStat = new TextStat(
+            "Staleness Index",
+            allAnalyzed.Plays.Count > 0 ? $"{((double)oldPlays / allAnalyzed.Plays.Count) * 100:F0}%" : "0%",
+            "Plays of tracks added >30d ago");
 
-        // 2. The Core Anchor (Longest tenured, highly played song)
-        var anchor = allSongs.OrderBy(s => s.DateCreated).ThenByDescending(s =>allEvents.Count(e => e.SongId == s.Id)).FirstOrDefault();
-        var anchorStat = new TextStat("The Anchor", anchor?.Title ?? "N/A", "Oldest highly played track");
+        var anchor = allSongs
+            .OrderBy(s => s.DateCreated)
+            .ThenByDescending(s => allPlayCountBySong.GetValueOrDefault(s.Id))
+            .FirstOrDefault();
+        var anchorStat = new TextStat("The Anchor", anchor?.Title ?? "N/A", "Oldest foundational track");
 
-        // 3. Flow Disruption (Song causing the most playlist exits/skips)
-        var disruptor = allSongs.OrderByDescending(s => allEvents.Count(e => e.SongId == s.Id && e.PlayType == 5)).FirstOrDefault();
-        var disruptorStat = new TextStat("Flow Disruptor", disruptor?.Title ?? "N/A", "Highest skip count");
+        var disruptor = allSongs
+            .OrderByDescending(s => allSkipCountBySong.GetValueOrDefault(s.Id))
+            .FirstOrDefault();
+        var disruptorStat = new TextStat(
+            "Flow Disruptor",
+            disruptor?.Title ?? "N/A",
+            disruptor != null ? $"{allSkipCountBySong.GetValueOrDefault(disruptor.Id)} total skips" : "");
 
-        // 4. BPM Range / Volatility
-        var bpms = allSongs.Where(s => s.BPM > 0).Select(s => s.BPM!.Value).ToList();
-        var bpmStat = new TextStat("BPM Range", bpms.Any() ? $"{bpms.Min()} - {bpms.Max()}" : "N/A", "Tempo volatility");
+        var bpms = allSongs.Where(s => s.BPM is > 0).Select(s => s.BPM!.Value).ToList();
+        var bpmStat = new TextStat("BPM Range", bpms.Count > 0 ? $"{bpms.Min():F0} – {bpms.Max():F0}" : "N/A", "Tempo spread across library");
 
-        // 5. Instrumental vs Vocal
         int inst = allSongs.Count(s => s.IsInstrumental == true || !s.HasLyrics);
-        var instStat = new TextStat("Instrumental Ratio", allSongs.Count > 0 ? $"{((double)inst / allSongs.Count) * 100:F0}%" : "0%", "Non-vocal tracks");
+        var instStat = new TextStat("Instrumental Ratio", allSongs.Count > 0 ? $"{((double)inst / allSongs.Count) * 100:F0}%" : "0%", "Tracks without lyrics");
 
-        // 6. Top Decade represented
-        var topDecade = allSongs.Where(s => s.ReleaseYear > 0).GroupBy(s => (s.ReleaseYear / 10) * 10).OrderByDescending(g => g.Count()).FirstOrDefault();
-        var decadeStat = new TextStat("Defining Era", topDecade != null ? $"{topDecade.Key}s" : "N/A", "Most common release decade");
+        var topLibDecade = allSongs
+            .Where(s => s.ReleaseYear is > 0)
+            .GroupBy(s => (s.ReleaseYear!.Value / 10) * 10)
+            .OrderByDescending(g => g.Count())
+            .FirstOrDefault();
+        var decadeStat = new TextStat("Library Defining Era", topLibDecade != null ? $"{topLibDecade.Key}s" : "N/A", topLibDecade != null ? $"{topLibDecade.Count()} tracks stored" : "");
 
-        // 7. Playlist Format (EP, LP, or Mixtape size)
-        string sizeLabel = allSongs.Count < 7 ? "EP Sized" : allSongs.Count < 20 ? "LP Sized" : "Mixtape Sized";
-        var sizeStat = new TextStat("Playlist Scale", sizeLabel, $"{allSongs.Count} tracks");
+        string scaleLabel = allSongs.Count < 100 ? "Boutique" : allSongs.Count < 1000 ? "Curated" : "Archive";
+        var sizeStat = new TextStat("Library Scale", scaleLabel, $"{allSongs.Count} total tracks");
 
-        // 8. Size-to-Time Ratio (Are these short punk tracks or long epics?)
-        var ratioStat = new TextStat("Avg Track Size", allSongs.Count > 0 ? TimeSpan.FromSeconds(allSongs.Sum(s => s.DurationInSeconds) / allSongs.Count).ToString(@"mm\:ss") : "00:00", "Duration per track");
+        var avgLenStat = new TextStat(
+            "Avg Track Length",
+            allSongs.Count > 0 ? TimeSpan.FromSeconds(allSongs.Sum(s => s.DurationInSeconds) / allSongs.Count).ToString(@"mm\:ss") : "00:00",
+            "Mean duration per file");
 
-        return new GeneralSnapshot(staleStat,anchorStat,disruptorStat,bpmStat,instStat,decadeStat, sizeStat, ratioStat,
-            CommonStatsHelper.GetTotalPlayTime(periodEvents), CommonStatsHelper.GetPlaySkipRatio(periodEvents), CommonStatsHelper.GetTimeOfDayHeatmap(periodEvents), CommonStatsHelper.GetDayOfWeekHeatmap(periodEvents), CommonStatsHelper.GetRollingMonthlyTrend(periodEvents), CommonStatsHelper.GetDiscoveryLifespan(periodEvents),
-            introExtro, skipRatio, centerYear, pareto, primDecade, adv, churn, topSongs, topArt, trinity, forgot, fibArt, new List<HealthIssue>());
+        // Library Health
+        var health = new List<HealthIssue>();
+        int noCover = allSongs.Count(s => string.IsNullOrEmpty(s.CoverImagePath));
+        if (noCover > 0) health.Add(new HealthIssue("Missing Artwork", $"{noCover} tracks have no embedded/cached cover art.", 2));
+
+        int noLyrics = allSongs.Count(s => !s.HasLyrics && s.IsInstrumental != true);
+        if (noLyrics > 0) health.Add(new HealthIssue("Missing Lyrics", $"{noLyrics} vocal tracks have no synced or plain lyrics.", 1));
+
+        int noYear = allSongs.Count(s => s.ReleaseYear is null or <= 0);
+        if (noYear > 0) health.Add(new HealthIssue("Missing Release Year", $"{noYear} tracks are missing a ReleaseYear tag.", 1));
+
+        int zeroDur = allSongs.Count(s => s.DurationInSeconds <= 0);
+        if (zeroDur > 0) health.Add(new HealthIssue("Corrupt / 0s Duration", $"{zeroDur} tracks report 0s duration.", 3));
+
+        int dupKeys = allSongs
+            .Where(s => !string.IsNullOrEmpty(s.TitleDurationKey))
+            .GroupBy(s => s.TitleDurationKey!, StringComparer.OrdinalIgnoreCase)
+            .Count(g => g.Count() > 1);
+        if (dupKeys > 0) health.Add(new HealthIssue("Duplicate Keys", $"{dupKeys} TitleDurationKey collisions detected.", 2));
+
+        return new GeneralSnapshot(
+            staleStat, anchorStat, disruptorStat, bpmStat, instStat, decadeStat, sizeStat, avgLenStat,
+            CommonStatsHelper.GetTotalPlayTime(periodAnalyzed),
+            CommonStatsHelper.GetPlaySkipRatio(periodAnalyzed),
+            CommonStatsHelper.GetTimeOfDayHeatmap(periodAnalyzed),
+            CommonStatsHelper.GetDayOfWeekHeatmap(periodAnalyzed),
+            CommonStatsHelper.GetRollingMonthlyTrend(periodAnalyzed),
+            CommonStatsHelper.GetDiscoveryLifespan(periodEvents),
+            introExtro, skipRatio, centerYear, pareto, primDecade, adv, churn,
+            topSongs, topArt, trinity, forgot, fibArt, health);
     }
 
-    private record GeneralSnapshot(TextStat StaleStat,TextStat AnchorStat, TextStat DisruptorStat, TextStat Bpm, TextStat InstrumentalStat, TextStat DecadeStat, TextStat SizeStat, TextStat RadioStat, TextStat TotalTime, IReadOnlyList<ChartPoint> PlaySkipRatio, IReadOnlyList<ChartPoint> TimeOfDayHeatmap, IReadOnlyList<ChartPoint> DayOfWeekHeatmap, IReadOnlyList<TrendStat> MonthlyTrend, TextStat Lifespan, TextStat IntroExtro, TextStat SkipRatio, TextStat CenterYear, TextStat Pareto, TextStat PrimaryDecade, TextStat Adventurous, TextStat Churn, IReadOnlyList<LeaderboardItem> TopSongs, IReadOnlyList<LeaderboardItem> TopArtists, IReadOnlyList<LeaderboardItem> Trinity, IReadOnlyList<LeaderboardItem> ForgottenGems, IReadOnlyList<LeaderboardItem> Fibonacci, IReadOnlyList<HealthIssue> Health);
+    public Task<WrappedCardPayload> BuildCustomWrappedAsync(WrappedBuilderOptions options)
+    {
+        int topN = Math.Clamp(options.TopCount, 1, 15);
+
+        return Task.Run(() =>
+        {
+            using var bgRealm = _realmF.GetRealmInstance();
+
+            var nowLocal = DateTimeOffset.Now;
+            var cutoff = options.Filter switch
+            {
+                DateRangeFilter.Today => new DateTimeOffset(nowLocal.Date, nowLocal.Offset),
+                DateRangeFilter.Last7Days => nowLocal.AddDays(-7),
+                DateRangeFilter.Last15Days => nowLocal.AddDays(-15),
+                DateRangeFilter.Last30Days => nowLocal.AddDays(-30),
+                DateRangeFilter.Last90Days => nowLocal.AddDays(-90),
+                DateRangeFilter.Last365Days => nowLocal.AddYears(-1),
+                _ => DateTimeOffset.MinValue
+            };
+
+            var customSet = options.CustomSongIds is { Count: > 0 }
+                ? options.CustomSongIds.ToHashSet()
+                : null;
+
+            var allSongs = bgRealm.All<SongModel>()
+                .AsEnumerable()
+                .Where(s => customSet == null || customSet.Contains(s.Id))
+                .ToList();
+            var songMap = allSongs.ToDictionary(s => s.Id);
+
+            var periodEvents = bgRealm.All<DimmerPlayEvent>()
+                .AsEnumerable()
+                .Where(e =>
+                    e.SongId.HasValue &&
+                    songMap.ContainsKey(e.SongId.Value) &&
+                    (cutoff == DateTimeOffset.MinValue || (e.EventDate) >= cutoff))
+                .OrderBy(e => e.DatePlayed)
+                .ToList();
+
+            var analyzed = PlayEventAnalyzer.Analyze(periodEvents);
+            var playEvents = analyzed.Plays; // PlayType == 3 ONLY (no double counting!)
+            var totalTime = CommonStatsHelper.GetTotalPlayTime(analyzed);
+
+            var rankedSongs = playEvents
+                .GroupBy(e => e.SongId!.Value)
+                .OrderByDescending(g => g.Count())
+                .Select((g, idx) => new { Song = songMap[g.Key], Count = g.Count(), Rank = idx + 1 })
+                .ToList();
+
+            var topSongs = options.IncludeSongs
+                ? rankedSongs.Take(topN)
+                    .Select(x => new WrappedEntryItem(x.Rank, x.Song.Title, x.Count, x.Song.IsFavorite, x.Song.CoverImagePath))
+                    .ToList()
+                : new List<WrappedEntryItem>();
+
+            var topArtists = options.IncludeArtists
+                ? playEvents
+                    .Where(e => songMap[e.SongId!.Value].Artist != null)
+                    .GroupBy(e => songMap[e.SongId!.Value].Artist!.Id)
+                    .OrderByDescending(g => g.Count())
+                    .Take(topN)
+                    .Select((g, idx) =>
+                    {
+                        var art = songMap[g.First().SongId!.Value].Artist!;
+                        return new WrappedEntryItem(idx + 1, art.Name, g.Count(), art.IsFavorite, art.ImagePath);
+                    })
+                    .ToList()
+                : new List<WrappedEntryItem>();
+
+            var topAlbums = options.IncludeAlbums
+                ? playEvents
+                    .Where(e => songMap[e.SongId!.Value].Album != null)
+                    .GroupBy(e => songMap[e.SongId!.Value].Album!.Id)
+                    .OrderByDescending(g => g.Count())
+                    .Take(topN)
+                    .Select((g, idx) =>
+                    {
+                        var alb = songMap[g.First().SongId!.Value].Album!;
+                        return new WrappedEntryItem(idx + 1, alb.Name, g.Count(), false, alb.ImagePath);
+                    })
+                    .ToList()
+                : new List<WrappedEntryItem>();
+
+            var topGenres = options.IncludeGenres
+                ? playEvents
+                    .Where(e => !string.IsNullOrWhiteSpace(songMap[e.SongId!.Value].GenreName))
+                    .GroupBy(e => songMap[e.SongId!.Value].GenreName!, StringComparer.OrdinalIgnoreCase)
+                    .OrderByDescending(g => g.Count())
+                    .Take(topN)
+                    .Select((g, idx) => new WrappedEntryItem(idx + 1, g.Key, g.Count(), false, null))
+                    .ToList()
+                : new List<WrappedEntryItem>();
+
+            SongModel? heroSong = null;
+            if (options.HeroSongId.HasValue && songMap.TryGetValue(options.HeroSongId.Value, out var chosen))
+                heroSong = chosen;
+            heroSong ??= rankedSongs.FirstOrDefault()?.Song ?? allSongs.FirstOrDefault();
+
+            return new WrappedCardPayload(
+                ScopeTitle: options.Filter.ToString().ToUpperInvariant(),
+                TotalTimeText: totalTime.Value,
+                TotalPlays: playEvents.Count,
+                HeroSongTitle: heroSong?.Title ?? "My Dimmer Library",
+                HeroSongArtist: heroSong?.OtherArtistsName ?? heroSong?.ArtistName ?? "",
+                HeroSongIsFavorite: heroSong?.IsFavorite ?? false,
+                HeroArtworkPath: heroSong?.CoverImagePath,
+                Options: options,
+                TopSongs: topSongs,
+                TopArtists: topArtists,
+                TopAlbums: topAlbums,
+                TopGenres: topGenres);
+        });
+    }
+    private record GeneralSnapshot(
+        TextStat StaleStat,
+        TextStat AnchorStat,
+        TextStat DisruptorStat,
+        TextStat Bpm,
+        TextStat InstrumentalStat,
+        TextStat DecadeStat,
+        TextStat SizeStat,
+        TextStat AvgLengthStat,
+        TextStat TotalTime,
+        IReadOnlyList<ChartPoint> PlaySkipRatio,
+        IReadOnlyList<ChartPoint> TimeOfDayHeatmap,
+        IReadOnlyList<ChartPoint> DayOfWeekHeatmap,
+        IReadOnlyList<TrendStat> MonthlyTrend,
+        TextStat Lifespan,
+        TextStat IntroExtro,
+        TextStat SkipRatio,
+        TextStat CenterYear,
+        TextStat Pareto,
+        TextStat PrimaryDecade,
+        TextStat Adventurous,
+        TextStat Churn,
+        IReadOnlyList<LeaderboardItem> TopSongs,
+        IReadOnlyList<LeaderboardItem> TopArtists,
+        IReadOnlyList<LeaderboardItem> Trinity,
+        IReadOnlyList<LeaderboardItem> ForgottenGems,
+        IReadOnlyList<LeaderboardItem> Fibonacci,
+        IReadOnlyList<HealthIssue> Health)
+    {
+        public static GeneralSnapshot Empty() => new(
+            new("", ""), new("", ""), new("", ""), new("", ""), new("", ""), new("", ""), new("", ""), new("", ""),
+            new("", ""), new List<ChartPoint>(), new List<ChartPoint>(), new List<ChartPoint>(), new List<TrendStat>(),
+            new("", ""), new("", ""), new("", ""), new("", ""), new("", ""), new("", ""), new("", ""), new("", ""),
+            new List<LeaderboardItem>(), new List<LeaderboardItem>(), new List<LeaderboardItem>(), new List<LeaderboardItem>(),
+            new List<LeaderboardItem>(), new List<HealthIssue>());
+    }
+    public record WrappedSection(
+    string Header,
+    IReadOnlyList<WrappedEntryItem> Items,
+    bool ForceShowRightText = false);
+    public record WrappedEntryItem(
+    int Rank,
+    string Name,
+    int PlayCount,
+    bool IsFavorite,
+    string? ImagePath,
+    string? RightValueText = null);
+    public record WrappedBuilderOptions(
+        DateRangeFilter Filter,
+        int TopCount = 10,
+        bool IncludeIsFavorite = true,
+        bool IncludePlayCount = true,
+        bool IncludeSongs = true,
+        bool IncludeArtists = true,
+        bool IncludeAlbums = true,
+        bool IncludeGenres = true,
+        ObjectId? HeroSongId = null,
+        IReadOnlyList<ObjectId>? CustomSongIds = null); // Ready for your future custom-song-list feature!
+
+    public record WrappedCardPayload(
+    string ScopeTitle,
+    string TotalTimeText,
+    int TotalPlays,
+    string HeroSongTitle,
+    string HeroSongArtist,
+    bool HeroSongIsFavorite,
+    string? HeroArtworkPath,
+    WrappedBuilderOptions Options,
+    IReadOnlyList<WrappedEntryItem> TopSongs,
+    IReadOnlyList<WrappedEntryItem> TopArtists,
+    IReadOnlyList<WrappedEntryItem> TopAlbums,
+    IReadOnlyList<WrappedEntryItem> TopGenres,
+    IReadOnlyList<WrappedSection>? CustomSections = null);
+
 }

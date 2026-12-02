@@ -127,126 +127,119 @@ public class SongStatsService
     {
         if (song == null || events.Count == 0) return SongSnapshot.Empty();
 
-        // ========================================================
-        // OPTIMIZATION 1: Pre-filter lists so we only iterate ONCE
-        // ========================================================
-        var playEvents = new List<DimmerPlayEvent>();
-        var skipEvents = new List<DimmerPlayEvent>();
-        var completeEvents = new List<DimmerPlayEvent>();
-
-        // Cache local times to save heavy CPU datetime math during groupings
-        var localHours = new List<int>(events.Count);
-
-        foreach (var e in events)
-        {
-            if (e.PlayType == 0) playEvents.Add(e);
-            else if (e.PlayType == 5) skipEvents.Add(e);
-
-            if (e.WasPlayCompleted || e.PlayType == 3) completeEvents.Add(e);
-
-            localHours.Add(e.DatePlayed.ToLocalTime().Hour);
-        }
-
+        var analyzed = PlayEventAnalyzer.Analyze(events);
+        var playEvents = analyzed.Plays; // PlayType == 3 ONLY
         int plays = playEvents.Count;
-        int skips = skipEvents.Count;
-        int completes = completeEvents.Count;
+        int starts = analyzed.Starts.Count;
+        int skips = analyzed.AllSkips.Count;
 
-        // ========================================================
-        // FAST METRICS
-        // ========================================================
+        var localHours = playEvents.Select(e => e.DatePlayed.ToLocalTime().Hour).ToList();
+
+        // Completion Rate: Completed (3) / Starts (0)
         var compRate = new TextStat(
-           "Completion Rate",
-           plays > 0 ? $"{((double)completes / plays) * 100:F1}%" : "0%",
-           $"{completes} of {plays} starts finished");
+            "Completion Rate",
+            starts > 0 ? $"{((double)plays / starts) * 100:F1}%" : "0%",
+            $"{plays} of {starts} starts completed");
 
-        // Use the pre-filtered skip/complete events
-        var avgDurList = events.Where(e => e.PlayType == 5 || e.PlayType == 3).Select(e => e.PositionInSeconds).ToList();
-
+        // Avg Listen Duration (Plays + ExplicitSkips only)
+        var avgDurList = analyzed.Plays.Concat(analyzed.ExplicitSkips)
+            .Select(e => e.PositionInSeconds)
+            .Where(p => p > 0)
+            .ToList();
         var avgDur = new TextStat(
             "Avg Listen",
             TimeSpan.FromSeconds(avgDurList.Count > 0 ? avgDurList.Average() : 0).ToString(@"mm\:ss"),
-            "Average stop/complete time"); 
+            "Average stop/complete time");
 
-        var bingeGroup = completeEvents.GroupBy(e => e.DatePlayed.Date).OrderByDescending(g => g.Count()).FirstOrDefault();
-
+        var bingeGroup = playEvents
+            .GroupBy(e => e.DatePlayed.ToLocalTime().Date)
+            .OrderByDescending(g => g.Count())
+            .FirstOrDefault();
         var binge = new TextStat(
             "Binge Factor",
             bingeGroup != null ? $"{bingeGroup.Count()} plays" : "N/A",
             bingeGroup != null ? $"Peak on {bingeGroup.Key:MMM d, yyyy}" : "No completed days");
 
-        var radar = new List<ChartPoint> {
+        var radar = new List<ChartPoint>
+    {
+        new("Starts", starts),
         new("Plays", plays),
         new("Skips", skips),
-        new("Completions", completes),
         new("Repeats", events.Count(e => e.PlayType == 6 || e.PlayType == 8))
     };
 
-        var dropOff = skipEvents.Where(e => e.PositionInSeconds > 0)
+        var dropOff = analyzed.ExplicitSkips
+            .Where(e => e.PositionInSeconds > 0)
             .GroupBy(e => Math.Floor(e.PositionInSeconds / 10) * 10)
             .Select(g => new ChartPoint($"{g.Key}s", g.Count(), g.Key))
-            .OrderBy(c => c.XValue).ToList();
+            .OrderBy(c => c.XValue)
+            .ToList();
 
-        // ========================================================
-        // COMPLEX METRICS
-        // ========================================================
-
-        // Eddington Number
-        var dailyPlays = events.GroupBy(e => e.DatePlayed.Date).Select(g => g.Count()).OrderByDescending(c => c).ToList();
-
+        // Eddington Number (Plays only)
+        var dailyPlays = playEvents
+            .GroupBy(e => e.DatePlayed.ToLocalTime().Date)
+            .Select(g => g.Count())
+            .OrderByDescending(c => c)
+            .ToList();
         int eddington = dailyPlays.Where((count, index) => count >= index + 1).Count();
         var eddStat = new TextStat("Eddington No.", eddington.ToString(), $"Played {eddington}+ times on {eddington}+ days");
 
-        // PlayAsync Streak
+        // Play Streak (Plays only)
         int maxStreak = 0, currentStreak = 0;
         DateTime? lastDate = null;
-        foreach (var date in events.Select(e => e.DatePlayed.Date).Distinct().OrderBy(d => d))
+        foreach (var date in playEvents.Select(e => e.DatePlayed.ToLocalTime().Date).Distinct().OrderBy(d => d))
         {
             if (lastDate == null || (date - lastDate.Value).TotalDays == 1) currentStreak++;
             else currentStreak = 1;
             maxStreak = Math.Max(maxStreak, currentStreak);
             lastDate = date;
         }
-
         var streakStat = new TextStat("Max Play Streak", $"{maxStreak} Days", "Consecutive days played");
 
-        // Time To Skip
-        var avgPatience = skipEvents.Count != 0 ? TimeSpan.FromSeconds(skipEvents.Average(e => e.PositionInSeconds)) : TimeSpan.Zero;
+        // Time To Skip (Explicit skips)
+        var avgPatience = analyzed.ExplicitSkips.Count != 0
+            ? TimeSpan.FromSeconds(analyzed.ExplicitSkips.Average(e => e.PositionInSeconds))
+            : TimeSpan.Zero;
         var patienceStat = new TextStat("Avg Time-to-Skip", avgPatience.ToString(@"mm\:ss"), "Patience before skipping");
 
-        // Pairings (Using the optimized Realm Query)
+        // Pairings (Next Start/Play within 15 mins)
         Dictionary<ObjectId, int> pairingsDict = new();
         int totalFollowUps = 0;
 
-
-        var minDate = events[0].DatePlayed;
-        var maxDate = events[^1].DatePlayed.AddMinutes(15);
-
-        var windowEvents = bgRealm.All<DimmerPlayEvent>()
-            .Where(e => e.DatePlayed > minDate && e.DatePlayed <= maxDate)
-            .OrderBy(e => e.DatePlayed)
-            .AsEnumerable()
-            .Select(e => (e.DatePlayed, e.SongId))
-            .ToList();
-
-        int w = 0;
-        foreach (var ev in events)
+        var anchorEvents = playEvents.Count > 0 ? playEvents : analyzed.Starts;
+        if (anchorEvents.Count > 0)
         {
-            var evTime = ev.DatePlayed;
-            var limit = evTime.AddMinutes(15);
+            var minDate = anchorEvents[0].DatePlayed;
+            var maxDate = anchorEvents[^1].DatePlayed.AddMinutes(15);
 
-            while (w < windowEvents.Count && windowEvents[w].DatePlayed <= evTime)
-                w++;
+            var windowEvents = bgRealm.All<DimmerPlayEvent>()
+                .Where(e => e.DatePlayed > minDate && e.DatePlayed <= maxDate && (e.PlayType == 0 || e.PlayType == 3))
+                .OrderBy(e => e.DatePlayed)
+                .AsEnumerable()
+                .Select(e => (e.DatePlayed, e.SongId))
+                .ToList();
 
-            if (w < windowEvents.Count && windowEvents[w].DatePlayed <= limit)
+            int w = 0;
+            foreach (var ev in anchorEvents)
             {
-                var nextSongId = windowEvents[w].SongId;
-                if (nextSongId.HasValue && nextSongId.Value != song.Id)
+                var evTime = ev.DatePlayed;
+                var limit = evTime.AddMinutes(15);
+
+                while (w < windowEvents.Count && windowEvents[w].DatePlayed <= evTime)
+                    w++;
+
+                if (w < windowEvents.Count && windowEvents[w].DatePlayed <= limit)
                 {
-                    pairingsDict[nextSongId.Value] = pairingsDict.GetValueOrDefault(nextSongId.Value) + 1;
-                    totalFollowUps++;
+                    var nextSongId = windowEvents[w].SongId;
+                    if (nextSongId.HasValue && nextSongId.Value != song.Id)
+                    {
+                        pairingsDict[nextSongId.Value] = pairingsDict.GetValueOrDefault(nextSongId.Value) + 1;
+                        totalFollowUps++;
+                    }
                 }
             }
         }
+
         var pairings = pairingsDict.OrderByDescending(kvp => kvp.Value).Take(10).Select(kvp =>
         {
             var pairedSongInDB = bgRealm.Find<SongModel>(kvp.Key);
@@ -257,73 +250,70 @@ public class SongStatsService
                 CoverImagePath: pairedSongInDB?.CoverImagePath,
                 songTitleDurationKey: pairedSongInDB?.TitleDurationKey,
                 songId: kvp.Key,
-                isPresentOnDevice: pairedSongInDB != null
-            );
+                isPresentOnDevice: pairedSongInDB != null);
         }).ToList();
 
-        var predict = new TextStat("Predictability", totalFollowUps > 0 && pairings.Count != 0 ? $"{((double)pairings.First().TimesPlayedTogether / totalFollowUps) * 100:F0}%" : "N/A", "Chance of playing top pair next");
+        var predict = new TextStat(
+            "Predictability",
+            totalFollowUps > 0 && pairings.Count != 0
+                ? $"{((double)pairings.First().TimesPlayedTogether / totalFollowUps) * 100:F0}%"
+                : "N/A",
+            "Chance of playing top pair next");
 
-        // ========================================================
-        // DATE & TIME METRICS (Using the cached localHours!)
-        // ========================================================
+        // Date & Time Metrics (Plays only)
         var hourOfPower = localHours.GroupBy(h => h).OrderByDescending(g => g.Count()).FirstOrDefault();
+        var hourOfPowerStat = new TextStat("Hour of Power", hourOfPower != null ? $"{hourOfPower.Key:00}:00" : "N/A", "Most frequent listening hour");
 
-        var hourOfPowerStat = new TextStat("Hour of Power", hourOfPower != null ? $"{hourOfPower.Key}:00" : "N/A", "Most frequent listening hour");
-
-        var seasonPlays = events.GroupBy(e => (e.DatePlayed.Month % 12) / 3).OrderByDescending(g => g.Count()).FirstOrDefault();
+        var seasonPlays = playEvents.GroupBy(e => (e.DatePlayed.ToLocalTime().Month % 12) / 3).OrderByDescending(g => g.Count()).FirstOrDefault();
         string seasonName = seasonPlays?.Key switch { 0 => "Winter", 1 => "Spring", 2 => "Summer", 3 => "Fall", _ => "Unknown" };
         var seasonalStat = new TextStat("Seasonal Vibe", seasonName, "Highest played season");
 
-        // Repeat Offender
+        // Repeat Offender (Consecutive Plays only, ignores pauses/seeks)
         int maxConsecutive = 0, currentConsecutive = 0;
-        for (int i = 1; i < events.Count; i++)
+        for (int i = 1; i < playEvents.Count; i++)
         {
-            if ((events[i].DatePlayed - events[i - 1].DatePlayed).TotalMinutes < (song.DurationInSeconds / 60.0) + 2) currentConsecutive++;
-            else currentConsecutive = 0;
+            if ((playEvents[i].DatePlayed - playEvents[i - 1].DatePlayed).TotalMinutes < (song.DurationInSeconds / 60.0) + 2)
+                currentConsecutive++;
+            else
+                currentConsecutive = 0;
+
             maxConsecutive = Math.Max(maxConsecutive, currentConsecutive);
         }
-        var repeatStat = new TextStat("Repeat Offender", $"{maxConsecutive + 1}x", "Most consecutive loops");
+        var repeatStat = new TextStat("Repeat Offender", playEvents.Count > 0 ? $"{maxConsecutive + 1}x" : "0x", "Most consecutive loops");
 
-        // Night Owl vs Early Bird (Using cached localHours!)
         int amPlays = localHours.Count(h => h < 12);
-        int pmPlays = events.Count - amPlays;
-        var amPmStat = new TextStat("Time Bias", amPlays > pmPlays ? "Early Bird (AM)" : "Night Owl (PM)", $"{Math.Max(amPlays, pmPlays)} plays");
+        int pmPlays = localHours.Count - amPlays;
+        var amPmStat = new TextStat("Time Bias", localHours.Count == 0 ? "N/A" : (amPlays > pmPlays ? "Early Bird (AM)" : "Night Owl (PM)"), $"{Math.Max(amPlays, pmPlays)} plays");
 
-        // Resurrection Factor
-        var firstPlay = events.Min(e => e.DatePlayed);
+        var firstPlay = events.Min(e => e.DatePlayed).ToLocalTime();
         var firstBinge = bingeGroup?.Key ?? firstPlay.Date;
-        var resFactor = new TextStat("Resurrection", $"{(firstBinge - firstPlay).TotalDays:F0} days", "From discovery to peak binge");
+        var resFactor = new TextStat("Resurrection", $"{Math.Max(0, (firstBinge - firstPlay.Date).TotalDays):F0} days", "From discovery to peak binge");
 
-        // Milestone Tracker
         int[] milestones = { 10, 50, 100, 500, 1000, 5000, 10000 };
         int nextMilestone = milestones.FirstOrDefault(m => m > plays);
         var milestoneStat = new TextStat("Next Milestone", nextMilestone > 0 ? $"{plays}/{nextMilestone}" : "Legendary", "Plays to next tier");
 
-        // Skip Velocity (Using pre-filtered skipEvents!)
-        var recentSkips = skipEvents.OrderByDescending(e => e.DatePlayed).Take(5).Select(e => e.PositionInSeconds).ToList();
-
-        var oldSkips = skipEvents.OrderBy(e => e.DatePlayed).Take(5).Select(e => e.PositionInSeconds).ToList();
-
-
+        var recentSkips = analyzed.ExplicitSkips.OrderByDescending(e => e.DatePlayed).Take(5).Select(e => e.PositionInSeconds).ToList();
+        var oldSkips = analyzed.ExplicitSkips.OrderBy(e => e.DatePlayed).Take(5).Select(e => e.PositionInSeconds).ToList();
         double recentAvg = recentSkips.Count > 0 ? recentSkips.Average() : 0;
-
         double oldAvg = oldSkips.Count > 0 ? oldSkips.Average() : 0;
+        var skipVelStat = analyzed.ExplicitSkips.Count < 6
+            ? new TextStat("Skip Trend", "Need 6+ skips", $"Currently {analyzed.ExplicitSkips.Count} explicit skips")
+            : new TextStat("Skip Trend", recentAvg >= oldAvg ? "More Patient" : "Less Patient", "Patience trend over time");
 
-        var skipVelStat = new TextStat("Skip Trend", recentAvg > oldAvg ? "More Patient" : "Less Patient", "Patience trend over time");
-
-        // Anniversary
-        var nextAnni = new DateTimeOffset(DateTime.UtcNow.Year, firstPlay.Month, firstPlay.Day, 0, 0, 0, TimeSpan.Zero);
-        if (nextAnni < DateTimeOffset.UtcNow) nextAnni = nextAnni.AddYears(1);
-        var anniStat = new TextStat("Discovery Anniversary", $"In {(nextAnni - DateTimeOffset.UtcNow).TotalDays:F0} days", firstPlay.ToString("MMM d"));
+        var nextAnni = new DateTimeOffset(DateTime.Now.Year, firstPlay.Month, firstPlay.Day, 0, 0, 0, firstPlay.Offset);
+        if (nextAnni < DateTimeOffset.Now) nextAnni = nextAnni.AddYears(1);
+        var anniStat = new TextStat("Discovery Anniversary", $"In {(nextAnni - DateTimeOffset.Now).TotalDays:F0} days", firstPlay.ToString("MMM d, yyyy"));
 
         return new SongSnapshot(
-            CommonStatsHelper.GetTotalPlayTime(events), seasonalStat, repeatStat, amPmStat, resFactor,
-            CommonStatsHelper.GetPlaySkipRatio(events), milestoneStat, skipVelStat, anniStat,
-            CommonStatsHelper.GetTimeOfDayHeatmap(events), CommonStatsHelper.GetDayOfWeekHeatmap(events),
-            CommonStatsHelper.GetRollingMonthlyTrend(events), CommonStatsHelper.GetRollingWeeklyTrend(events),
+            CommonStatsHelper.GetTotalPlayTime(analyzed), seasonalStat, repeatStat, amPmStat, resFactor,
+            CommonStatsHelper.GetPlaySkipRatio(analyzed), milestoneStat, skipVelStat, anniStat,
+            CommonStatsHelper.GetTimeOfDayHeatmap(analyzed), CommonStatsHelper.GetDayOfWeekHeatmap(analyzed),
+            CommonStatsHelper.GetRollingMonthlyTrend(analyzed), CommonStatsHelper.GetRollingWeeklyTrend(analyzed),
             CommonStatsHelper.GetDiscoveryLifespan(events), compRate, avgDur, binge, predict, eddStat,
             streakStat, patienceStat, radar, dropOff, pairings, hourOfPowerStat);
     }
+
     private record SongSnapshot(TextStat TotalTime,TextStat SeasonalStat, TextStat RepeatStat, TextStat AmPmStat, TextStat ResFactor, IReadOnlyList<ChartPoint> PlaySkipRatio,TextStat MileStoneStat,TextStat SkipVelStat,TextStat AnnivStat, IReadOnlyList<ChartPoint> TimeOfDayHeatmap, IReadOnlyList<ChartPoint> DayOfWeekHeatmap, IReadOnlyList<TrendStat> MonthlyTrend,  IReadOnlyList<TrendStat> WeeklyTrend, TextStat Lifespan, TextStat CompRate, TextStat AvgDuration, TextStat Binge, TextStat Predict, TextStat Eddington, TextStat Streak, TextStat TimeToSkip, IReadOnlyList<ChartPoint> Radar, IReadOnlyList<ChartPoint> DropOff, IReadOnlyList<SongPairing> Pairings, TextStat HourOfPowerStat)
     {
         public static SongSnapshot Empty()
