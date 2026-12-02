@@ -1,5 +1,7 @@
 ﻿using Dimmer.Charts;
 using Dimmer.Charts.Services;
+using static Dimmer.Charts.Services.AlbumStatsService;
+using static Dimmer.Charts.Services.GeneralStatsService;
 
 namespace Dimmer.ViewModel.StatsVMs;
 
@@ -35,9 +37,15 @@ public partial class AlbumStatsViewModel : ObservableObject, IDisposable
     [ObservableProperty] public partial TextStat TextAlbumVibe { get; set; }
     [ObservableProperty] public partial TextStat TextCoreTrio { get; set; }
     [ObservableProperty] public partial TextStat TextIntroSkipRate { get; set; }
+    [ObservableProperty] public partial bool IsLoading { get; set; }
     public AlbumStatsViewModel(AlbumStatsService statsService)
     {
         _statsService = statsService;
+
+        _statsService.IsLoading.Subscribe(v =>
+        {
+            IsLoading = v;
+        }).DisposeWith(_disposables);
 
         // Common
         _statsService.TotalTime.Subscribe(v => TextTotalTime = v).DisposeWith(_disposables);
@@ -73,4 +81,7 @@ public partial class AlbumStatsViewModel : ObservableObject, IDisposable
     public void LoadAlbum(ObjectId albumId) => _statsService.SetAlbumId(albumId);
 
     public void Dispose() => _disposables.Dispose();
+
+    public Task<WrappedCardPayload> BuildWrappedAsync(AlbumWrappedOptions options)
+    => _statsService.BuildAlbumWrappedAsync(options);
 }

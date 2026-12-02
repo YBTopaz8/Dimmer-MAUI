@@ -8,7 +8,8 @@ public partial class SessionManagementViewModel : ObservableObject, IDisposable
 {
     private readonly ILiveSessionManagerService _sessionManager;
 
-    
+
+    private string MyDeviceId => _sessionManager.CurrentDeviceId;
 
     public ILiveSessionManagerService SessionManager => _sessionManager;
     public LoginViewModel LoginViewModel;
@@ -102,17 +103,20 @@ public partial class SessionManagementViewModel : ObservableObject, IDisposable
         IsBusyLoadingOnlineBackUp = true;
         try
         {
-            var results = await ParseClient.Instance.CallCloudCodeFunctionAsync<IEnumerable<ParseObject>>(
+            var results = await ParseClient.Instance.CallCloudCodeFunctionAsync<IList<object>>(
                 "getRealmBackups",
                 new Dictionary<string, object>());
 
-            MainThread.BeginInvokeOnMainThread(() =>
+            RxSchedulers.UI.ScheduleTo(() =>
             {
                 RealmBackups.Clear();
                 if (results != null)
                 {
-                    foreach (var obj in results)
-                        RealmBackups.Add(new RealmBackupItem(obj, MyDeviceId));
+                    foreach (var item in results)
+                    {
+                        if (item is ParseObject obj)
+                            RealmBackups.Add(new RealmBackupItem(obj, MyDeviceId));
+                    }
                 }
                 HasOnlineBackup = RealmBackups.Count > 0;
             });
@@ -198,6 +202,7 @@ public partial class SessionManagementViewModel : ObservableObject, IDisposable
         await LoadBackupsAsync();
         await LoadReferralInfoAsync();
     }
+
     [RelayCommand]
     public async Task LoadBackupsAsync()
     {
@@ -208,11 +213,11 @@ public partial class SessionManagementViewModel : ObservableObject, IDisposable
             List<BackupMetadata>? rawBackups = await _sessionManager.GetAvailableBackupsAsync();
             if (rawBackups is null) return;
             AvailableBackups.Clear();
-            HasOnlineBackup = AvailableBackups.Count > 0;
             foreach (var item in rawBackups)
             {
                 AvailableBackups.Add(item);
             }
+            HasOnlineBackup = AvailableBackups.Count > 0;
         }
         finally 
         { 
@@ -294,7 +299,7 @@ public partial class SessionManagementViewModel : ObservableObject, IDisposable
                         _mainViewModel.PlayPauseToggleCommand.Execute(null);
                         break;
                     case "SEEK":
-                        _mainViewModel.SeekTrackPositionAsync(double.Parse(cmd.Payload));
+                       await  _mainViewModel.SeekTrackPositionAsync(double.Parse(cmd.Payload));
                         break;
 
                     case "GetFavs":
@@ -303,6 +308,11 @@ public partial class SessionManagementViewModel : ObservableObject, IDisposable
                     case "FAVS_READY":
                         await OnFavSongsListReceived(cmd);
                         break;
+                }
+                if (cmd.Command is not "GetFavs") // ShareListOfFavSongData already marks it processed
+                {
+                    cmd.IsProcessed = true;
+                    await cmd.SaveAsync();
                 }
             });
 
@@ -314,7 +324,20 @@ public partial class SessionManagementViewModel : ObservableObject, IDisposable
 
     }
 
-    
+    private async Task HandleRemotePlayKeyAsync(string? payload)
+    {
+        if (string.IsNullOrWhiteSpace(payload)) return;
+        var parts = payload.Split('|');
+        string key = parts[0];
+
+        var realm = _mainViewModel.RealmFactory.GetRealmInstance();
+        var song = realm.All<SongModel>().FirstOrDefaultNullSafe(s => s.TitleDurationKey == key);
+        if (song == null) return;
+
+        await _mainViewModel.PlaySongAsync(song.ToSongModelView());
+        if (parts.Length > 1 && double.TryParse(parts[1], out double pos) && pos > 0)
+            await _mainViewModel.SeekTrackPositionAsync(pos);
+    }
     public async Task RegisterCurrentDeviceAsync()
     {
         
@@ -331,44 +354,34 @@ public partial class SessionManagementViewModel : ObservableObject, IDisposable
         
     public partial class FavSongsTransferClass : ObservableObject
     {
-        public string TitleDurationKey { get; set; }
-        public string ArtistName { get; set; }
-        public string OtherArtistsName { get; set; }
-        public string AlbumName { get; set; }
-        public string GenreName { get; set; }
+        public string? TitleDurationKey { get; set; }
+        public string? ArtistName { get; set; }
+        public string? OtherArtistsName { get; set; }
+        public string? AlbumName { get; set; }
+        public string? GenreName { get; set; }
         public int PlayCompletedCount { get; set; }
         public int PlayCount { get; set; }
         public int ManualFavoriteCount { get; set; }
     }
+
     private async Task ShareListOfFavSongData(DeviceCommand cmd)
     {
         var allSongs = _mainViewModel.RealmFactory.GetRealmInstance().All<SongModel>().AsEnumerable();
         var listOfFavSongs = allSongs.Where(x => x.IsFavorite);
-        var ll = listOfFavSongs.Select(x =>
+        var ll = listOfFavSongs.Select(x => new FavSongsTransferClass
         {
-            return new FavSongsTransferClass()
-            {
-                TitleDurationKey = x.TitleDurationKey,
-                ArtistName = x.ArtistName,
-                OtherArtistsName = x.OtherArtistsName,
-                GenreName = x.GenreName,
-                AlbumName = x.AlbumName,
-                PlayCompletedCount = x.PlayCompletedCount,
-                PlayCount = x.PlayCount,
-                ManualFavoriteCount = x.ManualFavoriteCount,
-            };
-        }
-            );
+            TitleDurationKey = x.TitleDurationKey,
+            ArtistName = x.ArtistName,
+            OtherArtistsName = x.OtherArtistsName,
+            GenreName = x.GenreName,
+            AlbumName = x.AlbumName,
+            PlayCompletedCount = x.PlayCompletedCount,
+            PlayCount = x.PlayCount,
+            ManualFavoriteCount = x.ManualFavoriteCount,
+        });
 
-
-
-        var options = new JsonSerializerOptions
-        {
-
-            MaxDepth = 64 // Increase if needed
-        };
+        var options = new JsonSerializerOptions { MaxDepth = 64 };
         var jsonString = JsonSerializer.Serialize<IEnumerable<FavSongsTransferClass>>(ll, options);
-
         byte[] jsonBytes = System.Text.Encoding.UTF8.GetBytes(jsonString);
 
         byte[] compressedBytes;
@@ -380,52 +393,46 @@ public partial class SessionManagementViewModel : ObservableObject, IDisposable
             }
             compressedBytes = outStream.ToArray();
         }
-        var size = compressedBytes.Length;
-
 
         string cleanDeviceId = MyDeviceId.Replace("|", "_");
-
-        // 2. Format the date to be URL-safe (e.g., 20260613_200259)
         string safeDate = DateTimeOffset.UtcNow.ToString("yyyyMMdd_HHmmss");
+        string fileName = $"Favs_{cleanDeviceId}_{safeDate}";
 
-        // 3. Generate a completely Parse-compliant filename
-        string fileName = $"Favs_{cleanDeviceId}_{safeDate}.json.gz";
+        var uploadResult = await ParseClient.Instance.CallCloudCodeFunctionAsync<IDictionary<string, object>>(
+            "uploadCompressedTransferFile",
+            new Dictionary<string, object>
+            {
+            { "fileBase64", Convert.ToBase64String(compressedBytes) },
+            { "fileName", fileName }
+            });
 
-        // The rest of your code remains exactly the same!
-        ParseFile stateFile = new ParseFile(fileName, compressedBytes, "application/gzip");
-        await stateFile.SaveAsync(ParseClient.Instance);
+        string uploadedUrl = uploadResult?["url"]?.ToString() ?? string.Empty;
+        if (string.IsNullOrEmpty(uploadedUrl)) return;
 
-
-
-        /// 1. Create the reply command
         var replyCmd = new DeviceCommand
         {
-            Command = "FAVS_READY", // A new command type for the receiver to listen for
-            Payload = stateFile.Url.ToString(),
-            TargetDeviceId = cmd.SenderDeviceId, // Send it back to the device that asked for it
+            Command = "FAVS_READY",
+            Payload = uploadedUrl,
+            TargetDeviceId = cmd.SenderDeviceId,
             SenderDeviceId = MyDeviceId,
             SenderId = ParseClient.Instance.CurrentUser.ObjectId,
             ReceiverId = cmd.SenderId,
             IsProcessed = false
         };
 
-        // 1. Create the ACL
         var acl = new ParseACL(ParseClient.Instance.CurrentUser);
         if (!string.IsNullOrEmpty(replyCmd.ReceiverId) && replyCmd.ReceiverId != replyCmd.SenderId)
         {
             acl.SetReadAccess(replyCmd.ReceiverId, true);
             acl.SetWriteAccess(replyCmd.ReceiverId, true);
         }
-
-        // 2. FORCE the SDK to track it as a dirty operation using .Set() instead of the property
         replyCmd.Set("ACL", acl);
-
         await replyCmd.SaveAsync();
 
-        // 4. Mark the original request as processed
         cmd.IsProcessed = true;
         await cmd.SaveAsync();
     }
+
     private async Task OnFavSongsListReceived(DeviceCommand cmd)
     {
         string? fileUrl = cmd.Payload;
@@ -438,46 +445,30 @@ public partial class SessionManagementViewModel : ObservableObject, IDisposable
         try
         {
             using var httpClient = new HttpClient();
-
-            // 1. Download the compressed file as a raw stream (Very memory efficient)
             using var networkStream = await httpClient.GetStreamAsync(fileUrl);
-
-            // 2. Wrap the network stream in a GZip decompressor
             using var decompressStream = new GZipStream(networkStream, CompressionMode.Decompress);
 
-            // 3. Must use the exact same options as the sender to handle ReferenceHandler.Preserve
-            var options = new JsonSerializerOptions
-            {
-                ReferenceHandler = ReferenceHandler.Preserve,
-                MaxDepth = 64
-            };
-
-            // 4. Deserialize directly from the decompressed stream!
+            var options = new JsonSerializerOptions { MaxDepth = 64 };
             var receivedSongsList = await JsonSerializer.DeserializeAsync<IEnumerable<FavSongsTransferClass>>(
                 decompressStream, options);
 
             if (receivedSongsList != null)
             {
-                // 5. Update the UI property. 
-                // ObservableCollection updates must happen on the Main UI Thread in MAUI!
                 RxSchedulers.UI.ScheduleTo(() =>
                 {
                     FavSongs = new ObservableCollection<FavSongsTransferClass>(receivedSongsList);
-
-                    //_logger.LogInformation($"Successfully loaded {FavSongs.Count} favorite songs from remote device.");
                 });
             }
+            StatusMessage = $"Received favorites from ...";
 
-            // Mark the receive command as processed
-            cmd.IsProcessed = true; 
-            var acl = new ParseACL(ParseClient.Instance.CurrentUser);
-            cmd.ACL = acl;
-
+            cmd.IsProcessed = true;
+            cmd.Set("ACL", new ParseACL(ParseClient.Instance.CurrentUser));
             await cmd.SaveAsync();
+
         }
         catch (Exception ex)
         {
-            _logger.LogError($"Failed to download and parse remote fav songs: {ex.Message}");
+            _logger.LogError(ex, "Failed to download and parse remote fav songs");
         }
     }
 
@@ -517,6 +508,7 @@ public partial class SessionManagementViewModel : ObservableObject, IDisposable
             SongId = currentSong.Id, // CRITICAL: This ID allows the other device to find the file
             //CoverImagePath = currentSong.CoverImagePath,
             PositionInSeconds = _mainViewModel.CurrentTrackPositionSeconds,
+            SongViewObject = currentSong, // Optional: If you want to send the whole object
             IsFav = currentSong.IsFavorite
         };
 
@@ -723,7 +715,6 @@ public partial class SessionManagementViewModel : ObservableObject, IDisposable
         return Preferences.Get($"tag_{deviceId}", string.Empty);
     }
 
-    private string MyDeviceId => ParseUser.CurrentUser.ObjectId + "_" + DeviceInfo.Current.DeviceType.ToString() + "_" + DeviceInfo.Current.Idiom;
     public async Task SendDeviceCommand(string commandParameter)
     {
         DeviceCommand newCmd = new DeviceCommand();
@@ -744,6 +735,7 @@ public partial class SessionManagementViewModel : ObservableObject, IDisposable
         await dev.SaveAsync();
     }
 
+
     public async Task<bool> UploadCompressedRealmBackupAsync(DimmerBackupService backupService)
     {
         var user = ParseClient.Instance.CurrentUser;
@@ -757,26 +749,21 @@ public partial class SessionManagementViewModel : ObservableObject, IDisposable
 
             string cleanDeviceId = MyDeviceId.Replace("|", "_");
             string safeDate = DateTimeOffset.UtcNow.ToString("yyyyMMdd_HHmmss");
-            string fileName = $"DimmerDB_{DeviceInfo.Current.Idiom}_{cleanDeviceId}_{safeDate}.realm.gz";
+            string fileName = $"DimmerDB_{DeviceInfo.Current.Idiom}_{cleanDeviceId}_{safeDate}_realm";
 
-            // 1. Stream/upload compressed binary directly as ParseFile (no Base64 bloat)
-            await using var gzStream = File.OpenRead(export.GzFilePath);
-            var parseFile = new ParseFile(fileName, gzStream, "application/gzip");
-            
-            await parseFile.SaveAsync(ParseClient.Instance);
+            byte[] gzBytes = await File.ReadAllBytesAsync(export.GzFilePath);
+            string fileBase64 = Convert.ToBase64String(gzBytes);
 
-            // 2. Call Cloud Function with the saved ParseFile + device metadata
             var response = await ParseClient.Instance.CallCloudCodeFunctionAsync<IDictionary<string, object>>(
                 "saveRealmBackup",
                 new Dictionary<string, object>
                 {
-                { "backupFile", parseFile },
-                { "fileName", parseFile.Name },
-                { "fileUrl", parseFile.Url.AbsoluteUri },
+                { "fileBase64", fileBase64 },
+                { "fileName", fileName },
                 { "deviceId", MyDeviceId },
                 { "deviceName", DeviceInfo.Current.Name },
-                { "deviceType", DeviceInfo.Current.Idiom.ToString() },       // "Phone", "Desktop"
-                { "devicePlatform", DeviceInfo.Current.Platform.ToString() }, // "Android", "WinUI"
+                { "deviceType", DeviceInfo.Current.Idiom.ToString() },
+                { "devicePlatform", DeviceInfo.Current.Platform.ToString() },
                 { "deviceModel", DeviceInfo.Current.Model },
                 { "deviceManufacturer", DeviceInfo.Current.Manufacturer },
                 { "schemaVersion", (long)export.SchemaVersion },
@@ -794,7 +781,9 @@ public partial class SessionManagementViewModel : ObservableObject, IDisposable
                 "Realm backup uploaded ({Uncompressed}KB -> {Compressed}KB, {Ratio:F1}% saved)",
                 export.UncompressedBytes / 1024, export.CompressedBytes / 1024, ratio);
 
-            return true;
+            return response != null &&
+                   response.TryGetValue("success", out var ok) &&
+                   ok is true;
         }
         finally
         {
@@ -802,6 +791,8 @@ public partial class SessionManagementViewModel : ObservableObject, IDisposable
                 File.Delete(export.GzFilePath);
         }
     }
+
+
 
     public async Task<RealmRestoreResult> RestoreFromCloudBackupObjectAsync(
     ParseObject backupObj,

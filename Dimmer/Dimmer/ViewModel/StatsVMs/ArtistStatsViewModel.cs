@@ -1,5 +1,7 @@
 ﻿using Dimmer.Charts;
 using Dimmer.Charts.Services;
+using static Dimmer.Charts.Services.ArtistStatsService;
+using static Dimmer.Charts.Services.GeneralStatsService;
 
 namespace Dimmer.ViewModel.StatsVMs;
 
@@ -76,4 +78,7 @@ public partial class ArtistStatsViewModel : ObservableObject, IDisposable
     public void LoadArtist(ObjectId artistId) => _statsService.SetArtistId(artistId);
 
     public void Dispose() => _disposables.Dispose();
+
+    public Task<WrappedCardPayload> BuildWrappedAsync(ArtistWrappedOptions options)
+    => _statsService.BuildArtistWrappedAsync(options);
 }
