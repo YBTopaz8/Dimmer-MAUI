@@ -1,6 +1,5 @@
 <?xml version="1.0" encoding="utf-8" ?>
 <Page
-    x:Name="MyArtistPage"
     x:Class="Dimmer.WinUI.Views.WinuiPages.ArtistPage"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
@@ -23,6 +22,7 @@
     xmlns:tql="clr-namespace:Dimmer.DimmerSearch.TQL;assembly=Dimmer"
     xmlns:ui="using:CommunityToolkit.WinUI"
     xmlns:vm="clr-namespace:Dimmer.WinUI.ViewModel"
+    x:Name="MyArtistPage"
     PointerPressed="MyArtistPage_PointerPressed"
     mc:Ignorable="d">
 
@@ -338,16 +338,28 @@
             </StackPanel>
 
             <!--  =================================================================  -->
-            <!--  4. DIMMER DEEP ANALYTICS (The Last.fm Fusion)  -->
+            <!--  4. DIMMER DEEP ANALYTICS (ALL 24 ARTIST METRICS)  -->
             <!--  =================================================================  -->
             <StackPanel
                 Grid.Row="3"
                 Padding="48,32"
-                Background="{ThemeResource LayerFillColorAltBrush}">
-                <TextBlock Style="{StaticResource SectionHeaderStyle}" Text="Your Dimmer Analytics" />
+                Background="{ThemeResource LayerFillColorAltBrush}"
+                Spacing="28">
 
-                <!--  4A. Macro Stats Dashboard  -->
-                <Grid Margin="0,0,0,32" ColumnSpacing="16">
+                <StackPanel Orientation="Horizontal" Spacing="12">
+                    <TextBlock
+                        Margin="0"
+                        Style="{StaticResource SectionHeaderStyle}"
+                        Text="Your Dimmer Analytics" />
+                    <ProgressRing
+                        Width="22"
+                        Height="22"
+                        IsActive="{x:Bind MyArtistStatsViewModel.IsLoading, Mode=OneWay}"
+                        Visibility="{x:Bind MyArtistStatsViewModel.IsLoading, Mode=OneWay}" />
+                </StackPanel>
+
+                <!--  4A. MACRO KPIs (5 CARDS)  -->
+                <Grid ColumnSpacing="16">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="*" />
                         <ColumnDefinition Width="*" />
@@ -383,7 +395,91 @@
                         TitleContent="{x:Bind MyArtistStatsViewModel.TextLifespan.Subtitle, Mode=OneWay}" />
                 </Grid>
 
-                <!--  4B. Micro Stats Lists (Deep Cuts, Trends, Eras)  -->
+                <!--  4B. ARTIST HISTORY & HABIT DNA (11 STORY CARDS)  -->
+                <Grid ColumnSpacing="14" RowSpacing="14">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                    </Grid.RowDefinitions>
+
+                    <devWin:Card
+                        Title="Catalog Exploration"
+                        Grid.Row="0"
+                        Grid.Column="0"
+                        Content="{x:Bind MyArtistStatsViewModel.TextCatalogCompletion.Value, Mode=OneWay}"
+                        TitleContent="{x:Bind MyArtistStatsViewModel.TextCatalogCompletion.Subtitle, Mode=OneWay}" />
+                    <devWin:Card
+                        Title="Pareto (80/20)"
+                        Grid.Row="0"
+                        Grid.Column="1"
+                        Content="{x:Bind MyArtistStatsViewModel.TextParetoPrinciple.Value, Mode=OneWay}"
+                        TitleContent="{x:Bind MyArtistStatsViewModel.TextParetoPrinciple.Subtitle, Mode=OneWay}" />
+                    <devWin:Card
+                        Title="Catalog Focus"
+                        Grid.Row="0"
+                        Grid.Column="2"
+                        Content="{x:Bind MyArtistStatsViewModel.TextCatalogFocus.Value, Mode=OneWay}"
+                        TitleContent="{x:Bind MyArtistStatsViewModel.TextCatalogFocus.Subtitle, Mode=OneWay}" />
+                    <devWin:Card
+                        Title="Top Song Weight"
+                        Grid.Row="0"
+                        Grid.Column="3"
+                        Content="{x:Bind MyArtistStatsViewModel.TextOneHitWonderPct.Value, Mode=OneWay}"
+                        TitleContent="{x:Bind MyArtistStatsViewModel.TextOneHitWonderPct.Subtitle, Mode=OneWay}" />
+
+                    <devWin:Card
+                        Title="Gateway Album"
+                        Grid.Row="1"
+                        Grid.Column="0"
+                        Content="{x:Bind MyArtistStatsViewModel.TextGatewayAlbum.Value, Mode=OneWay}"
+                        TitleContent="{x:Bind MyArtistStatsViewModel.TextGatewayAlbum.Subtitle, Mode=OneWay}" />
+                    <devWin:Card
+                        Title="Anchor Album"
+                        Grid.Row="1"
+                        Grid.Column="1"
+                        Content="{x:Bind MyArtistStatsViewModel.TextAnchorAlbum.Value, Mode=OneWay}"
+                        TitleContent="{x:Bind MyArtistStatsViewModel.TextAnchorAlbum.Subtitle, Mode=OneWay}" />
+                    <devWin:Card
+                        Title="Comeback Month"
+                        Grid.Row="1"
+                        Grid.Column="2"
+                        Content="{x:Bind MyArtistStatsViewModel.TextComebackMonth.Value, Mode=OneWay}"
+                        TitleContent="{x:Bind MyArtistStatsViewModel.TextComebackMonth.Subtitle, Mode=OneWay}" />
+                    <devWin:Card
+                        Title="Fandom Velocity"
+                        Grid.Row="1"
+                        Grid.Column="3"
+                        Content="{x:Bind MyArtistStatsViewModel.TextFandomVelocity.Value, Mode=OneWay}"
+                        TitleContent="{x:Bind MyArtistStatsViewModel.TextFandomVelocity.Subtitle, Mode=OneWay}" />
+
+                    <devWin:Card
+                        Title="Favorite Era"
+                        Grid.Row="2"
+                        Grid.Column="0"
+                        Content="{x:Bind MyArtistStatsViewModel.TextFavoriteEra.Value, Mode=OneWay}"
+                        TitleContent="{x:Bind MyArtistStatsViewModel.TextFavoriteEra.Subtitle, Mode=OneWay}" />
+                    <devWin:Card
+                        Title="Weekend Bias"
+                        Grid.Row="2"
+                        Grid.Column="1"
+                        Content="{x:Bind MyArtistStatsViewModel.TextWeekendBias.Value, Mode=OneWay}"
+                        TitleContent="{x:Bind MyArtistStatsViewModel.TextWeekendBias.Subtitle, Mode=OneWay}" />
+                    <devWin:Card
+                        Title="Fandom Status"
+                        Grid.Row="2"
+                        Grid.Column="2"
+                        Content="{x:Bind MyArtistStatsViewModel.TextArtistStatus.Value, Mode=OneWay}"
+                        TitleContent="{x:Bind MyArtistStatsViewModel.TextArtistStatus.Subtitle, Mode=OneWay}" />
+                </Grid>
+
+                <!--  4C. LEADERBOARDS & DISTRIBUTIONS (4 COLUMNS — FIXED BINDINGS!)  -->
                 <Grid ColumnSpacing="24">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="*" />
@@ -392,13 +488,13 @@
                         <ColumnDefinition Width="*" />
                     </Grid.ColumnDefinitions>
 
-                    <!--  DEEP CUTS (Hidden Gems)  -->
-                    <StackPanel Grid.Column="0" Spacing="16">
+                    <!--  TOP ALBUMS  -->
+                    <StackPanel Grid.Column="0" Spacing="12">
                         <TextBlock
                             FontWeight="SemiBold"
                             Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                            Text="Deep Cuts (Hidden Gems)" />
-                        <ItemsRepeater x:Name="ListDeepCuts" Loaded="ListDeepCuts_Loaded">
+                            Text="Top Albums" />
+                        <ItemsRepeater ItemsSource="{x:Bind MyArtistStatsViewModel.ListTopAlbums, Mode=OneWay}">
                             <ItemsRepeater.ItemTemplate>
                                 <DataTemplate>
                                     <Grid
@@ -415,7 +511,7 @@
                                         </Grid.ColumnDefinitions>
                                         <TextBlock
                                             Grid.Column="0"
-                                            Margin="0,0,12,0"
+                                            Margin="0,0,10,0"
                                             VerticalAlignment="Center"
                                             FontWeight="Bold"
                                             Foreground="{ThemeResource SystemAccentColor}"
@@ -424,7 +520,7 @@
                                             Grid.Column="1"
                                             Width="36"
                                             Height="36"
-                                            Margin="0,0,12,0"
+                                            Margin="0,0,10,0"
                                             CornerRadius="4"
                                             Source="{Binding ImagePath}"
                                             Stretch="UniformToFill" />
@@ -444,62 +540,70 @@
                         </ItemsRepeater>
                     </StackPanel>
 
-                    <!--  MONTHLY TREND  -->
-                    <StackPanel Grid.Column="1" Spacing="16">
+                    <!--  DEEP CUTS  -->
+                    <StackPanel Grid.Column="1" Spacing="12">
+                        <TextBlock
+                            FontWeight="SemiBold"
+                            Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                            Text="Deep Cuts (Hidden Gems)" />
+                        <ItemsRepeater x:Name="ListDeepCuts" ItemsSource="{x:Bind MyArtistStatsViewModel.ListDeepCuts, Mode=OneWay}">
+                            <ItemsRepeater.ItemTemplate>
+                                <DataTemplate>
+                                    <Grid
+                                        Margin="0,0,0,8"
+                                        Padding="12"
+                                        Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
+                                        BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
+                                        BorderThickness="1"
+                                        CornerRadius="8">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="Auto" />
+                                            <ColumnDefinition Width="40" />
+                                            <ColumnDefinition Width="*" />
+                                        </Grid.ColumnDefinitions>
+                                        <TextBlock
+                                            Grid.Column="0"
+                                            Margin="0,0,10,0"
+                                            VerticalAlignment="Center"
+                                            FontWeight="Bold"
+                                            Foreground="{ThemeResource SystemAccentColor}"
+                                            Text="{Binding Rank}" />
+                                        <devWin:ImageEx
+                                            Grid.Column="1"
+                                            Width="36"
+                                            Height="36"
+                                            Margin="0,0,10,0"
+                                            CornerRadius="4"
+                                            Source="{Binding ImagePath}"
+                                            Stretch="UniformToFill" />
+                                        <StackPanel Grid.Column="2" VerticalAlignment="Center">
+                                            <TextBlock
+                                                FontWeight="SemiBold"
+                                                Text="{Binding Name}"
+                                                TextTrimming="CharacterEllipsis" />
+                                            <TextBlock
+                                                FontSize="12"
+                                                Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                                Text="{Binding SubValue}" />
+                                        </StackPanel>
+                                    </Grid>
+                                </DataTemplate>
+                            </ItemsRepeater.ItemTemplate>
+                        </ItemsRepeater>
+                    </StackPanel>
+
+                    <!--  MONTHLY MOMENTUM  -->
+                    <StackPanel Grid.Column="2" Spacing="12">
                         <TextBlock
                             FontWeight="SemiBold"
                             Foreground="{ThemeResource TextFillColorSecondaryBrush}"
                             Text="Monthly Momentum" />
-                        <ItemsRepeater x:Name="ListMonthlyTrend" Loaded="ListMonthlyTrend_Loaded">
+                        <ItemsRepeater x:Name="ListMonthlyTrend" ItemsSource="{x:Bind MyArtistStatsViewModel.ListMonthlyTrend, Mode=OneWay}">
                             <ItemsRepeater.ItemTemplate>
                                 <DataTemplate>
-                                    <Grid
+                                    <Border
                                         Margin="0,0,0,8"
-                                        Padding="16,12"
-                                        Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
-                                        BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
-                                        BorderThickness="1"
-                                        CornerRadius="8">
-                                        <StackPanel>
-                                            <TextBlock FontWeight="Bold" Text="{Binding Period}" />
-                                            <StackPanel
-                                                Margin="0,4,0,0"
-                                                Orientation="Horizontal"
-                                                Spacing="8">
-                                                <TextBlock
-                                                    FontWeight="SemiBold"
-                                                    Foreground="{ThemeResource SystemAccentColor}"
-                                                    Text="{Binding PlayCount}" />
-                                                <TextBlock
-                                                    VerticalAlignment="Bottom"
-                                                    FontSize="12"
-                                                    Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                                                    Text="Dims" />
-                                            </StackPanel>
-                                            <TextBlock
-                                                Margin="0,4,0,0"
-                                                FontSize="12"
-                                                Foreground="SeaGreen"
-                                                Text="{Binding ChangeVsPrevious}" />
-                                        </StackPanel>
-                                    </Grid>
-                                </DataTemplate>
-                            </ItemsRepeater.ItemTemplate>
-                        </ItemsRepeater>
-                    </StackPanel>
-
-                    <!--  ERA PREFERENCE  -->
-                    <StackPanel Grid.Column="2" Spacing="16">
-                        <TextBlock
-                            FontWeight="SemiBold"
-                            Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                            Text="Era Preference" />
-                        <ItemsRepeater x:Name="ListEraPreference" Loaded="ListEraPreference_Loaded">
-                            <ItemsRepeater.ItemTemplate>
-                                <DataTemplate>
-                                    <Grid
-                                        Margin="0,0,0,8"
-                                        Padding="16,12"
+                                        Padding="14,10"
                                         Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
                                         BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
                                         BorderThickness="1"
@@ -508,58 +612,161 @@
                                             <TextBlock FontWeight="Bold" Text="{Binding Period}" />
                                             <TextBlock
                                                 Margin="0,4,0,0"
-                                                Foreground="{ThemeResource SystemAccentColor}"
-                                                Text="{Binding PlayCount}" />
-                                            <TextBlock
-                                                Margin="0,4,0,0"
-                                                FontSize="12"
-                                                Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                                                Text="{Binding ChangeVsPrevious}" />
+                                                FontWeight="SemiBold"
+                                                Foreground="{ThemeResource SystemAccentColor}">
+                                                <Run Text="{Binding PlayCount}" />
+                                                dims</TextBlock>
+                                            <TextBlock FontSize="12" Foreground="SeaGreen">
+                                                <Run Text="{Binding ChangeVsPrevious}" />
+                                                vs prev</TextBlock>
                                         </StackPanel>
-                                    </Grid>
+                                    </Border>
                                 </DataTemplate>
                             </ItemsRepeater.ItemTemplate>
                         </ItemsRepeater>
                     </StackPanel>
 
-                    <!--  PLAY/SKIP RATIO  -->
+                    <!--  ERA PREFERENCE + PLAY/SKIP RATIO (FIXED ChartPoint bindings!)  -->
                     <StackPanel Grid.Column="3" Spacing="16">
                         <TextBlock
                             FontWeight="SemiBold"
                             Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                            Text="Play vs Skip Ratio" />
-                        <ItemsRepeater x:Name="ListPlaySkipRatio" Loaded="ListPlaySkipRatio_Loaded">
+                            Text="Era Preference" />
+                        <ItemsRepeater x:Name="ListEraPreference" ItemsSource="{x:Bind MyArtistStatsViewModel.ListEraPreference, Mode=OneWay}">
                             <ItemsRepeater.ItemTemplate>
                                 <DataTemplate>
-                                    <StackPanel
+                                    <Border
                                         Margin="0,0,0,8"
-                                        Padding="16,12"
+                                        Padding="14,10"
                                         Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
-                                        BorderBrush="{Binding ColorHex}"
+                                        BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
                                         BorderThickness="1"
                                         CornerRadius="8">
-                                        <StackPanel Orientation="Horizontal" Spacing="8">
+                                        <Grid>
+                                            <TextBlock FontWeight="Bold" Text="{Binding Label}" />
                                             <TextBlock
-                                                VerticalAlignment="Center"
-                                                FontFamily="Segoe Fluent Icons"
-                                                Text="{Binding Icon}" />
+                                                HorizontalAlignment="Right"
+                                                FontWeight="SemiBold"
+                                                Foreground="{ThemeResource SystemAccentColor}">
+                                                <Run Text="{Binding YValue}" />
+                                                plays</TextBlock>
+                                        </Grid>
+                                    </Border>
+                                </DataTemplate>
+                            </ItemsRepeater.ItemTemplate>
+                        </ItemsRepeater>
+
+                        <TextBlock
+                            Margin="0,8,0,0"
+                            FontWeight="SemiBold"
+                            Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                            Text="Play vs Skip Ratio" />
+                        <ItemsRepeater x:Name="ListPlaySkipRatio" ItemsSource="{x:Bind MyArtistStatsViewModel.ListPlaySkipRatio, Mode=OneWay}">
+                            <ItemsRepeater.ItemTemplate>
+                                <DataTemplate>
+                                    <Border
+                                        Margin="0,0,0,8"
+                                        Padding="14,10"
+                                        Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
+                                        BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
+                                        BorderThickness="1"
+                                        CornerRadius="8">
+                                        <Grid>
+                                            <TextBlock FontWeight="Bold" Text="{Binding Label}" />
                                             <TextBlock
-                                                VerticalAlignment="Center"
+                                                HorizontalAlignment="Right"
                                                 FontWeight="Bold"
-                                                Text="{Binding Title}" />
-                                        </StackPanel>
-                                        <TextBlock
-                                            Margin="0,8,0,0"
-                                            FontSize="12"
-                                            Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                                            Text="{Binding Description}"
-                                            TextWrapping="Wrap" />
-                                    </StackPanel>
+                                                Foreground="{ThemeResource SystemAccentColorLight2}"
+                                                Text="{Binding YValue}" />
+                                        </Grid>
+                                    </Border>
                                 </DataTemplate>
                             </ItemsRepeater.ItemTemplate>
                         </ItemsRepeater>
                     </StackPanel>
+                </Grid>
 
+                <!--  4D. TIME OF DAY & DAY OF WEEK HEATMAPS  -->
+                <Grid ColumnSpacing="24">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="2*" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+
+                    <StackPanel Grid.Column="0" Spacing="12">
+                        <TextBlock
+                            FontWeight="SemiBold"
+                            Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                            Text="Time-of-Day Heatmap" />
+                        <ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled">
+                            <ItemsRepeater ItemsSource="{x:Bind MyArtistStatsViewModel.ListTimeOfDayHeatmap, Mode=OneWay}">
+                                <ItemsRepeater.Layout>
+                                    <StackLayout Orientation="Horizontal" Spacing="8" />
+                                </ItemsRepeater.Layout>
+                                <ItemsRepeater.ItemTemplate>
+                                    <DataTemplate>
+                                        <Border
+                                            Width="68"
+                                            Padding="10,8"
+                                            Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
+                                            BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
+                                            BorderThickness="1"
+                                            CornerRadius="8">
+                                            <StackPanel HorizontalAlignment="Center">
+                                                <TextBlock
+                                                    HorizontalAlignment="Center"
+                                                    FontWeight="Bold"
+                                                    Foreground="{ThemeResource SystemAccentColorLight2}"
+                                                    Text="{Binding YValue}" />
+                                                <TextBlock
+                                                    HorizontalAlignment="Center"
+                                                    FontSize="11"
+                                                    Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                                    Text="{Binding Label}" />
+                                            </StackPanel>
+                                        </Border>
+                                    </DataTemplate>
+                                </ItemsRepeater.ItemTemplate>
+                            </ItemsRepeater>
+                        </ScrollViewer>
+                    </StackPanel>
+
+                    <StackPanel Grid.Column="1" Spacing="12">
+                        <TextBlock
+                            FontWeight="SemiBold"
+                            Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                            Text="Day of Week" />
+                        <ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled">
+                            <ItemsRepeater ItemsSource="{x:Bind MyArtistStatsViewModel.ListDayOfWeekHeatmap, Mode=OneWay}">
+                                <ItemsRepeater.Layout>
+                                    <StackLayout Orientation="Horizontal" Spacing="8" />
+                                </ItemsRepeater.Layout>
+                                <ItemsRepeater.ItemTemplate>
+                                    <DataTemplate>
+                                        <Border
+                                            Width="68"
+                                            Padding="10,8"
+                                            Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
+                                            BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
+                                            BorderThickness="1"
+                                            CornerRadius="8">
+                                            <StackPanel HorizontalAlignment="Center">
+                                                <TextBlock
+                                                    HorizontalAlignment="Center"
+                                                    FontWeight="Bold"
+                                                    Text="{Binding YValue}" />
+                                                <TextBlock
+                                                    HorizontalAlignment="Center"
+                                                    FontSize="11"
+                                                    Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                                    Text="{Binding Label}" />
+                                            </StackPanel>
+                                        </Border>
+                                    </DataTemplate>
+                                </ItemsRepeater.ItemTemplate>
+                            </ItemsRepeater>
+                        </ScrollViewer>
+                    </StackPanel>
                 </Grid>
             </StackPanel>
         </Grid>

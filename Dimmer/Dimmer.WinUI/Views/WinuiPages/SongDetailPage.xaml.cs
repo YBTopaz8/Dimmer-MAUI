@@ -71,7 +71,7 @@ public sealed partial class SongDetailPage : Page
                 {
                     argSong.CoverImagePath = argSong.CoverImagePath;
 
-                    BgImage.Source = new BitmapImage(new Uri(argSong.CoverImagePath));
+                    //BgImage.Source = new BitmapImage(new Uri(argSong.CoverImagePath));
                 }
 
                 MyViewModel = vm;
@@ -135,12 +135,12 @@ public sealed partial class SongDetailPage : Page
 
     private void ToggleButton_Checked(object sender, RoutedEventArgs e)
     {
-        this.EditSongFlipSide.IsFlipped = !this.EditSongFlipSide.IsFlipped;
+        //this.EditSongFlipSide.IsFlipped = !this.EditSongFlipSide.IsFlipped;
     }
 
     private void EditSongPage_IsBackBtnClicked(object sender, EventArgs e)
     {
-        this.EditSongFlipSide.IsFlipped = !this.EditSongFlipSide.IsFlipped;
+        //this.EditSongFlipSide.IsFlipped = !this.EditSongFlipSide.IsFlipped;
 
     }
 }

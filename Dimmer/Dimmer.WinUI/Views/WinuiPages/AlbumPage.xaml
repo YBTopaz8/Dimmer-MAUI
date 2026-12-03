@@ -4,30 +4,356 @@
     x:Name="MyPageGrid"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-    xmlns:animations="using:CommunityToolkit.WinUI.Animations"
-    xmlns:converters="clr-namespace:Dimmer.Utilities.TypeConverters;assembly=Dimmer"
-    xmlns:convertersWinUI="using:Dimmer.WinUI.Utils.Converters"
     xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+    xmlns:devWin="using:DevWinUI"
     xmlns:dgView="using:WinUI.TableView"
-    xmlns:dimmSearch="clr-namespace:Dimmer.Data.ModelView.DimmerSearch;assembly=Dimmer"
-    xmlns:lang="clr-namespace:Dimmer.Resources.Localization;assembly=Dimmer"
-    xmlns:local="using:Dimmer.WinUI.Views.WinuiPages"
-    xmlns:localViews="using:Dimmer.WinUI.Views.CustomViews.WinuiViews"
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
-    xmlns:media="using:Microsoft.UI.Xaml.Media"
-    xmlns:models="clr-namespace:Dimmer.Data.ModelView;assembly=Dimmer"
-    xmlns:modelsDb="clr-namespace:Dimmer.Data.Models;assembly=Dimmer"
-    xmlns:modeltwo="clr-namespace:Dimmer.WinUI.Utils.Models"
-    xmlns:queryBuilder="queries"
-    xmlns:tql="clr-namespace:Dimmer.DimmerSearch.TQL;assembly=Dimmer"
-    xmlns:vm="clr-namespace:Dimmer.WinUI.ViewModel"
-    
-    
     Unloaded="Page_Unloaded"
-    mc:Ignorable="d"
-    >
+    mc:Ignorable="d">
 
     <Grid>
-        
+        <!--  Blurred Backdrop  -->
+        <devWin:ImageEx
+            Opacity="0.12"
+            Source="{x:Bind CurrentAlbum.ImagePath, Mode=OneWay}"
+            Stretch="UniformToFill" />
+        <Border Background="{ThemeResource LayerFillColorDefaultBrush}" Opacity="0.86" />
+
+        <Grid Margin="32">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="*" />
+            </Grid.RowDefinitions>
+
+            <!--  ==================== 1. HERO HEADER ====================  -->
+            <Grid Grid.Row="0" Margin="0,0,0,24" ColumnSpacing="24">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="200" />
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+
+                <devWin:ImageEx
+                    Grid.Column="0"
+                    Width="200"
+                    Height="200"
+                    CornerRadius="12"
+                    Source="{x:Bind CurrentAlbum.ImagePath, Mode=OneWay}"
+                    Stretch="UniformToFill" />
+
+                <StackPanel Grid.Column="1" VerticalAlignment="Bottom" Spacing="8">
+                    <TextBlock
+                        CharacterSpacing="150"
+                        FontSize="12"
+                        FontWeight="Bold"
+                        Foreground="{ThemeResource SystemAccentColorLight2}"
+                        Text="ALBUM" />
+
+                    <TextBlock
+                        FontSize="48"
+                        FontWeight="Black"
+                        Text="{x:Bind CurrentAlbum.Name, Mode=OneWay}"
+                        TextTrimming="CharacterEllipsis"
+                        TextWrapping="NoWrap" />
+
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                        <TextBlock FontSize="18" Foreground="{ThemeResource TextFillColorSecondaryBrush}">
+                            <Run Text="{x:Bind CurrentAlbum.SongsInAlbum.Count, Mode=OneWay}" /> tracks
+                        </TextBlock>
+                        <TextBlock FontSize="18" Foreground="{ThemeResource TextFillColorSecondaryBrush}" Text="•" />
+                        <TextBlock FontSize="18" Foreground="{ThemeResource TextFillColorSecondaryBrush}" Text="{x:Bind CurrentAlbum.ReleaseYear, Mode=OneWay}" />
+                        <TextBlock FontSize="18" Foreground="{ThemeResource TextFillColorSecondaryBrush}" Text="•" />
+                        <TextBlock FontSize="18" Foreground="{ThemeResource TextFillColorSecondaryBrush}" Text="{x:Bind CurrentAlbum.TotalDuration, Mode=OneWay}" />
+                    </StackPanel>
+
+                    <StackPanel Margin="0,12,0,0" Orientation="Horizontal" Spacing="12">
+                        <Button
+                            Height="42"
+                            Padding="24,0"
+                            Click="PlayAlbumBtn_Click"
+                            CornerRadius="21"
+                            Style="{ThemeResource AccentButtonStyle}">
+                            <StackPanel Orientation="Horizontal" Spacing="8">
+                                <FontIcon FontSize="14" Glyph="&#xE768;" />
+                                <TextBlock FontWeight="SemiBold" Text="Play Album" />
+                            </StackPanel>
+                        </Button>
+
+                        <ToggleButton
+                            Width="42"
+                            Height="42"
+                            CornerRadius="21"
+                            IsChecked="{x:Bind CurrentAlbum.IsFavorite, Mode=OneWay}">
+                            <FontIcon FontSize="14" Glyph="&#xEB51;" />
+                        </ToggleButton>
+                    </StackPanel>
+                </StackPanel>
+            </Grid>
+
+            <!--  ==================== 2. SELECTOR BAR ====================  -->
+            <SelectorBar
+                x:Name="AlbumSelector"
+                Grid.Row="1"
+                Margin="0,0,0,20"
+                SelectionChanged="AlbumSelector_SelectionChanged">
+                <SelectorBarItem IsSelected="True" Text="Tracks" />
+                <SelectorBarItem Text="Artists" />
+                <SelectorBarItem Text="Deep Analytics" />
+            </SelectorBar>
+
+            <!--  ==================== 3. TAB CONTENT ====================  -->
+            <Grid Grid.Row="2">
+
+                <!--  TAB 1: TRACKLIST TABLE  -->
+                <Border
+                    x:Name="TracksTab"
+                    Padding="0,8"
+                    Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
+                    BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
+                    BorderThickness="1"
+                    CornerRadius="12">
+                    <dgView:TableView
+                        x:Name="AlbumSongsDG"
+                        AutoGenerateColumns="False"
+                        Background="Transparent"
+                        CellDoubleTapped="AlbumSongsDG_CellDoubleTapped"
+                        HeadersVisibility="None"
+                        ItemsSource="{x:Bind CurrentAlbum.SongsInAlbum, Mode=OneWay}"
+                        RowHeight="52">
+                        <dgView:TableView.Columns>
+                            <dgView:TableViewTextColumn Width="56" Binding="{Binding TrackNumber}" />
+                            <dgView:TableViewTemplateColumn Width="*">
+                                <dgView:TableViewTemplateColumn.CellTemplate>
+                                    <DataTemplate>
+                                        <StackPanel VerticalAlignment="Center">
+                                            <TextBlock FontSize="14" FontWeight="SemiBold" Text="{Binding Title}" TextTrimming="CharacterEllipsis" />
+                                            <TextBlock FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}" Text="{Binding OtherArtistsName}" TextTrimming="CharacterEllipsis" />
+                                        </StackPanel>
+                                    </DataTemplate>
+                                </dgView:TableViewTemplateColumn.CellTemplate>
+                            </dgView:TableViewTemplateColumn>
+                            <dgView:TableViewTemplateColumn Width="80">
+                                <dgView:TableViewTemplateColumn.CellTemplate>
+                                    <DataTemplate>
+                                        <Border Padding="6,2" HorizontalAlignment="Center" VerticalAlignment="Center" Background="{ThemeResource SubtleFillColorSecondaryBrush}" CornerRadius="4">
+                                            <TextBlock FontSize="10" FontWeight="Bold" Text="{Binding FileFormat}" />
+                                        </Border>
+                                    </DataTemplate>
+                                </dgView:TableViewTemplateColumn.CellTemplate>
+                            </dgView:TableViewTemplateColumn>
+                            <dgView:TableViewTextColumn Width="80" Binding="{Binding PlayCompletedCount}" />
+                            <dgView:TableViewTextColumn Width="80" Binding="{Binding DurationFormatted}" />
+                        </dgView:TableView.Columns>
+                    </dgView:TableView>
+                </Border>
+
+                <!--  TAB 2: ARTISTS  -->
+                <ScrollViewer x:Name="ArtistsTab" VerticalScrollBarVisibility="Auto" Visibility="Collapsed">
+                    <ItemsRepeater ItemsSource="{x:Bind CurrentAlbum.Artists, Mode=OneWay}">
+                        <ItemsRepeater.Layout>
+                            <StackLayout Orientation="Horizontal" Spacing="16" />
+                        </ItemsRepeater.Layout>
+                        <ItemsRepeater.ItemTemplate>
+                            <DataTemplate>
+                                <Border
+                                    Width="200"
+                                    Padding="16"
+                                    Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
+                                    BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
+                                    BorderThickness="1"
+                                    CornerRadius="12"
+                                    Tapped="ArtistCard_Tapped">
+                                    <StackPanel HorizontalAlignment="Center" Spacing="10">
+                                        <devWin:ImageEx Width="120" Height="120" CornerRadius="60" Source="{Binding ImagePath}" Stretch="UniformToFill" />
+                                        <TextBlock HorizontalAlignment="Center" FontSize="16" FontWeight="Bold" Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
+                                        <TextBlock HorizontalAlignment="Center" FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}">
+                                            <Run Text="{Binding TotalSongsByArtist}" /> tracks
+                                        </TextBlock>
+                                    </StackPanel>
+                                </Border>
+                            </DataTemplate>
+                        </ItemsRepeater.ItemTemplate>
+                    </ItemsRepeater>
+                </ScrollViewer>
+
+                <!--  TAB 3: DEEP ANALYTICS (ALL 24 ALBUM METRICS)  -->
+                <ScrollViewer x:Name="AnalyticsTab" VerticalScrollBarVisibility="Auto" Visibility="Collapsed">
+                    <StackPanel Padding="0,0,16,40" Spacing="28">
+
+                        <StackPanel Orientation="Horizontal" Spacing="12" Visibility="{x:Bind MyAlbumStatsViewModel.IsLoading, Mode=OneWay}">
+                            <ProgressRing Width="20" Height="20" IsActive="{x:Bind MyAlbumStatsViewModel.IsLoading, Mode=OneWay}" />
+                            <TextBlock VerticalAlignment="Center" Foreground="{ThemeResource TextFillColorSecondaryBrush}" Text="Crunching album analytics..." />
+                        </StackPanel>
+
+                        <!--  1. INSIGHTS  -->
+                        <ItemsRepeater ItemsSource="{x:Bind MyAlbumStatsViewModel.ListInsights, Mode=OneWay}">
+                            <ItemsRepeater.ItemTemplate>
+                                <DataTemplate>
+                                    <Border Margin="0,0,0,8" Padding="14" Background="{ThemeResource CardBackgroundFillColorDefaultBrush}" BorderBrush="Orange" BorderThickness="1" CornerRadius="8">
+                                        <StackPanel Orientation="Horizontal" Spacing="12">
+                                            <TextBlock FontSize="18" Text="{Binding Icon}" />
+                                            <StackPanel>
+                                                <TextBlock FontWeight="Bold" Text="{Binding Title}" />
+                                                <TextBlock FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}" Text="{Binding Description}" />
+                                            </StackPanel>
+                                        </StackPanel>
+                                    </Border>
+                                </DataTemplate>
+                            </ItemsRepeater.ItemTemplate>
+                        </ItemsRepeater>
+
+                        <!--  2. HERO KPIs (4 CARDS)  -->
+                        <Grid ColumnSpacing="16">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+
+                            <devWin:Card Grid.Column="0" Title="{x:Bind MyAlbumStatsViewModel.TextTotalTime.Title, Mode=OneWay}" Content="{x:Bind MyAlbumStatsViewModel.TextTotalTime.Value, Mode=OneWay}" TitleContent="{x:Bind MyAlbumStatsViewModel.TextTotalTime.Subtitle, Mode=OneWay}" />
+                            <devWin:Card Grid.Column="1" Title="{x:Bind MyAlbumStatsViewModel.TextAlbumCompletionRate.Title, Mode=OneWay}" Content="{x:Bind MyAlbumStatsViewModel.TextAlbumCompletionRate.Value, Mode=OneWay}" TitleContent="{x:Bind MyAlbumStatsViewModel.TextAlbumCompletionRate.Subtitle, Mode=OneWay}" />
+                            <devWin:Card Grid.Column="2" Title="{x:Bind MyAlbumStatsViewModel.TextFrontToBackIndex.Title, Mode=OneWay}" Content="{x:Bind MyAlbumStatsViewModel.TextFrontToBackIndex.Value, Mode=OneWay}" TitleContent="{x:Bind MyAlbumStatsViewModel.TextFrontToBackIndex.Subtitle, Mode=OneWay}" />
+                            <devWin:Card Grid.Column="3" Title="{x:Bind MyAlbumStatsViewModel.TextLifespan.Title, Mode=OneWay}" Content="{x:Bind MyAlbumStatsViewModel.TextLifespan.Value, Mode=OneWay}" TitleContent="{x:Bind MyAlbumStatsViewModel.TextLifespan.Subtitle, Mode=OneWay}" />
+                        </Grid>
+
+                        <!--  3. HIGHLIGHTS & SEQUENCING (12 CARDS)  -->
+                        <StackPanel Spacing="12">
+                            <TextBlock Style="{ThemeResource SubtitleTextBlockStyle}" Text="Sequencing, Pacing &amp; Highlights" />
+                            <Grid ColumnSpacing="12" RowSpacing="12">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <Grid.RowDefinitions>
+                                    <RowDefinition Height="Auto" />
+                                    <RowDefinition Height="Auto" />
+                                    <RowDefinition Height="Auto" />
+                                </Grid.RowDefinitions>
+
+                                <devWin:Card Grid.Row="0" Grid.Column="0" Title="Golden Ratio Track" Content="{x:Bind MyAlbumStatsViewModel.TextGoldenRatioTrack.Value, Mode=OneWay}" TitleContent="{x:Bind MyAlbumStatsViewModel.TextGoldenRatioTrack.Subtitle, Mode=OneWay}" />
+                                <devWin:Card Grid.Row="0" Grid.Column="1" Title="The Core Trio" Content="{x:Bind MyAlbumStatsViewModel.TextCoreTrio.Value, Mode=OneWay}" TitleContent="{x:Bind MyAlbumStatsViewModel.TextCoreTrio.Subtitle, Mode=OneWay}" />
+                                <devWin:Card Grid.Row="0" Grid.Column="2" Title="Most Skipped" Content="{x:Bind MyAlbumStatsViewModel.TextSkippedTrackId.Value, Mode=OneWay}" TitleContent="{x:Bind MyAlbumStatsViewModel.TextSkippedTrackId.Subtitle, Mode=OneWay}" />
+                                <devWin:Card Grid.Row="0" Grid.Column="3" Title="Avg Listen-Through" Content="{x:Bind MyAlbumStatsViewModel.TextListenThroughRate.Value, Mode=OneWay}" TitleContent="{x:Bind MyAlbumStatsViewModel.TextListenThroughRate.Subtitle, Mode=OneWay}" />
+
+                                <devWin:Card Grid.Row="1" Grid.Column="0" Title="Side A vs Side B" Content="{x:Bind MyAlbumStatsViewModel.TextSideAVsSideB.Value, Mode=OneWay}" TitleContent="{x:Bind MyAlbumStatsViewModel.TextSideAVsSideB.Subtitle, Mode=OneWay}" />
+                                <devWin:Card Grid.Row="1" Grid.Column="1" Title="Singles vs Rest" Content="{x:Bind MyAlbumStatsViewModel.TextSinglesVsFiller.Value, Mode=OneWay}" TitleContent="{x:Bind MyAlbumStatsViewModel.TextSinglesVsFiller.Subtitle, Mode=OneWay}" />
+                                <devWin:Card Grid.Row="1" Grid.Column="2" Title="The Closer Metric" Content="{x:Bind MyAlbumStatsViewModel.TextTheCloser.Value, Mode=OneWay}" TitleContent="{x:Bind MyAlbumStatsViewModel.TextTheCloser.Subtitle, Mode=OneWay}" />
+                                <devWin:Card Grid.Row="1" Grid.Column="3" Title="Track 1 Skips" Content="{x:Bind MyAlbumStatsViewModel.TextIntroSkipRate.Value, Mode=OneWay}" TitleContent="{x:Bind MyAlbumStatsViewModel.TextIntroSkipRate.Subtitle, Mode=OneWay}" />
+
+                                <devWin:Card Grid.Row="2" Grid.Column="0" Title="Album Patience" Content="{x:Bind MyAlbumStatsViewModel.TextAlbumPatience.Value, Mode=OneWay}" TitleContent="{x:Bind MyAlbumStatsViewModel.TextAlbumPatience.Subtitle, Mode=OneWay}" />
+                                <devWin:Card Grid.Row="2" Grid.Column="1" Title="Interlude Survival" Content="{x:Bind MyAlbumStatsViewModel.TextInterludeSurvival.Value, Mode=OneWay}" TitleContent="{x:Bind MyAlbumStatsViewModel.TextInterludeSurvival.Subtitle, Mode=OneWay}" />
+                                <devWin:Card Grid.Row="2" Grid.Column="2" Title="Consumption Velocity" Content="{x:Bind MyAlbumStatsViewModel.TextConsumptionVelocity.Value, Mode=OneWay}" TitleContent="{x:Bind MyAlbumStatsViewModel.TextConsumptionVelocity.Subtitle, Mode=OneWay}" />
+                                <devWin:Card Grid.Row="2" Grid.Column="3" Title="Peak Discovery / Vibe" Content="{x:Bind MyAlbumStatsViewModel.TextPeakDiscoveryDay.Value, Mode=OneWay}" TitleContent="{x:Bind MyAlbumStatsViewModel.TextAlbumVibe.Value, Mode=OneWay}" />
+                            </Grid>
+                        </StackPanel>
+
+                        <!--  4. PLAYS PER TRACK & BPM FLOW  -->
+                        <StackPanel Spacing="12">
+                            <TextBlock Style="{ThemeResource SubtitleTextBlockStyle}" Text="Plays Per Track" />
+                            <ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled">
+                                <ItemsRepeater ItemsSource="{x:Bind MyAlbumStatsViewModel.ListPlaysPerTrack, Mode=OneWay}">
+                                    <ItemsRepeater.Layout>
+                                        <StackLayout Orientation="Horizontal" Spacing="8" />
+                                    </ItemsRepeater.Layout>
+                                    <ItemsRepeater.ItemTemplate>
+                                        <DataTemplate>
+                                            <Border Width="76" Padding="10,8" Background="{ThemeResource CardBackgroundFillColorDefaultBrush}" BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="1" CornerRadius="8">
+                                                <StackPanel HorizontalAlignment="Center">
+                                                    <TextBlock HorizontalAlignment="Center" FontSize="16" FontWeight="Bold" Foreground="{ThemeResource SystemAccentColorLight2}" Text="{Binding YValue}" />
+                                                    <TextBlock HorizontalAlignment="Center" FontSize="11" Foreground="{ThemeResource TextFillColorSecondaryBrush}" Text="{Binding Label}" />
+                                                </StackPanel>
+                                            </Border>
+                                        </DataTemplate>
+                                    </ItemsRepeater.ItemTemplate>
+                                </ItemsRepeater>
+                            </ScrollViewer>
+                        </StackPanel>
+
+                        <StackPanel Spacing="12">
+                            <TextBlock Style="{ThemeResource SubtitleTextBlockStyle}" Text="BPM Flow Across Tracklist" />
+                            <ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled">
+                                <ItemsRepeater ItemsSource="{x:Bind MyAlbumStatsViewModel.ListBpmFlow, Mode=OneWay}">
+                                    <ItemsRepeater.Layout>
+                                        <StackLayout Orientation="Horizontal" Spacing="8" />
+                                    </ItemsRepeater.Layout>
+                                    <ItemsRepeater.ItemTemplate>
+                                        <DataTemplate>
+                                            <Border Width="110" Padding="10,8" Background="{ThemeResource CardBackgroundFillColorDefaultBrush}" BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="1" CornerRadius="8">
+                                                <StackPanel HorizontalAlignment="Center">
+                                                    <TextBlock HorizontalAlignment="Center" FontWeight="Bold">
+                                                        <Run Text="{Binding YValue}" /> BPM
+                                                    </TextBlock>
+                                                    <TextBlock HorizontalAlignment="Center" FontSize="11" Foreground="{ThemeResource TextFillColorSecondaryBrush}" Text="{Binding Label}" TextTrimming="CharacterEllipsis" />
+                                                </StackPanel>
+                                            </Border>
+                                        </DataTemplate>
+                                    </ItemsRepeater.ItemTemplate>
+                                </ItemsRepeater>
+                            </ScrollViewer>
+                        </StackPanel>
+
+                        <!--  5. HEATMAPS & MONTHLY TREND  -->
+                        <Grid ColumnSpacing="24">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+
+                            <StackPanel Grid.Column="0" Spacing="12">
+                                <TextBlock Style="{ThemeResource SubtitleTextBlockStyle}" Text="Time of Day" />
+                                <ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled">
+                                    <ItemsRepeater ItemsSource="{x:Bind MyAlbumStatsViewModel.ListTimeOfDayHeatmap, Mode=OneWay}">
+                                        <ItemsRepeater.Layout>
+                                            <StackLayout Orientation="Horizontal" Spacing="8" />
+                                        </ItemsRepeater.Layout>
+                                        <ItemsRepeater.ItemTemplate>
+                                            <DataTemplate>
+                                                <Border Width="68" Padding="10,8" Background="{ThemeResource CardBackgroundFillColorDefaultBrush}" BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="1" CornerRadius="8">
+                                                    <StackPanel HorizontalAlignment="Center">
+                                                        <TextBlock HorizontalAlignment="Center" FontWeight="Bold" Foreground="{ThemeResource SystemAccentColorLight2}" Text="{Binding YValue}" />
+                                                        <TextBlock HorizontalAlignment="Center" FontSize="11" Foreground="{ThemeResource TextFillColorSecondaryBrush}" Text="{Binding Label}" />
+                                                    </StackPanel>
+                                                </Border>
+                                            </DataTemplate>
+                                        </ItemsRepeater.ItemTemplate>
+                                    </ItemsRepeater>
+                                </ScrollViewer>
+                            </StackPanel>
+
+                            <StackPanel Grid.Column="1" Spacing="12">
+                                <TextBlock Style="{ThemeResource SubtitleTextBlockStyle}" Text="Monthly Trend" />
+                                <ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled">
+                                    <ItemsRepeater ItemsSource="{x:Bind MyAlbumStatsViewModel.ListMonthlyTrend, Mode=OneWay}">
+                                        <ItemsRepeater.Layout>
+                                            <StackLayout Orientation="Horizontal" Spacing="8" />
+                                        </ItemsRepeater.Layout>
+                                        <ItemsRepeater.ItemTemplate>
+                                            <DataTemplate>
+                                                <Border Width="136" Padding="12" Background="{ThemeResource CardBackgroundFillColorDefaultBrush}" BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="1" CornerRadius="8">
+                                                    <StackPanel Spacing="2">
+                                                        <TextBlock FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}" Text="{Binding Period}" />
+                                                        <TextBlock FontSize="16" FontWeight="Bold">
+                                                            <Run Text="{Binding PlayCount}" /> plays
+                                                        </TextBlock>
+                                                        <TextBlock FontSize="11" Foreground="SeaGreen">
+                                                            <Run Text="{Binding ChangeVsPrevious}" /> vs prev
+                                                        </TextBlock>
+                                                    </StackPanel>
+                                                </Border>
+                                            </DataTemplate>
+                                        </ItemsRepeater.ItemTemplate>
+                                    </ItemsRepeater>
+                                </ScrollViewer>
+                            </StackPanel>
+                        </Grid>
+
+                    </StackPanel>
+                </ScrollViewer>
+
+            </Grid>
+        </Grid>
     </Grid>
 </Page>
