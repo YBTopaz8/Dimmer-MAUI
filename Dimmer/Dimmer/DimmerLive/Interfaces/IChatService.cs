@@ -19,6 +19,7 @@ public interface IChatService
     //void StartListeners();
     void StopListeners();
     IObservable<IChangeSet<ChatMessage, string>> GetMessagesForConversation(ChatConversation conversation);
-    Task SendTextMessageAsync(ChatConversation conversation, string text, string? receverObjectId = null, SongModelView? song = null);
+
     void StartListeners(UserModelOnline? currentUser = null);
+    Task SendTextMessageAsync(ChatConversation conversation, string text, string? messageType = "Text");
 }

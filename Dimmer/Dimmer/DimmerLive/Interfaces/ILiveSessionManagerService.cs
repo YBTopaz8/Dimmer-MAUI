@@ -4,6 +4,7 @@ namespace Dimmer.DimmerLive.Interfaces;
 
 public interface ILiveSessionManagerService
 {
+    string CurrentDeviceId { get; }
     IObservable<IChangeSet<UserDeviceSession, string>> OtherAvailableDevices { get; }
     IObservable<DimmerSharedSong> IncomingTransferRequests { get; }
     Subscription<UserDeviceSession> DevSessionSubscription { get; }

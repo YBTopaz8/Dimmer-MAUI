@@ -83,7 +83,7 @@ public class ParseFriendshipService : IFriendshipService, IDisposable
         _requestsCache.Remove(request); // Optimistically remove
     }
 
-    public async Task<IEnumerable<UserModelOnline>> FindUsersAsync(string searchTerm)
+    public async Task<IEnumerable<UserModelOnline?>?> FindUsersAsync(string searchTerm)
     {
 
         return await new ParseQuery<UserModelOnline>(ParseClient.Instance)

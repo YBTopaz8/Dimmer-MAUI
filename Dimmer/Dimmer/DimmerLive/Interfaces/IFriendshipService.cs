@@ -12,7 +12,7 @@ public interface IFriendshipService
     Task RejectFriendRequestAsync(FriendRequest request);
 
     // One-time data fetch for lists of users.
-    Task<IEnumerable<UserModelOnline>> FindUsersAsync(string searchTerm);
+    Task<IEnumerable<UserModelOnline?>?> FindUsersAsync(string searchTerm);
 
     // Lifecycle methods
     void StartListeners();

@@ -1,8 +1,10 @@
 ﻿using System.IO.Compression;
 
 namespace Dimmer.DimmerLive.Interfaces.Implementations;
-public class ParseDeviceSessionService : ILiveSessionManagerService, IDisposable
+public partial class ParseDeviceSessionService : ILiveSessionManagerService, IDisposable
 {
+    public string CurrentDeviceId => MyDeviceId;
+
     private readonly ILogger<ParseDeviceSessionService> _logger;
     private readonly IAuthenticationService _authService;
     private readonly ParseLiveQueryClient _liveQueryClient;
@@ -179,18 +181,21 @@ public class ParseDeviceSessionService : ILiveSessionManagerService, IDisposable
     }
     public async Task InitiateSessionTransferAsync(UserDeviceSession targetDevice, DimmerPlayEventView currentSong)
     {
-        // Instead of sending the full object, we send a command to the target device
+        var user = ParseUser.CurrentUser;
+        if (user == null || targetDevice == null) return;
+
         var cmd = new DeviceCommand
         {
             TargetDeviceId = targetDevice.DeviceId,
             SenderDeviceId = MyDeviceId,
+            SenderId = user.ObjectId,
+            ReceiverId = user.ObjectId,
             Command = "PLAY_KEY",
-            Payload = currentSong.SongViewObject?.TitleDurationKey, // The minimalist ID
+            Payload = $"{currentSong.SongViewObject?.TitleDurationKey}|{currentSong.PositionInSeconds}",
             IsProcessed = false,
-            ACL = new ParseACL(ParseUser.CurrentUser)
+            ACL = new ParseACL(user)
         };
         await cmd.SaveAsync();
-
     }
     private async Task HandleRemotePlay(string titleDurationKey)
     {
@@ -318,6 +323,7 @@ public class ParseDeviceSessionService : ILiveSessionManagerService, IDisposable
         //throw new NotImplementedException();
     }
 
+
     public async Task<bool> CreateFullBackupAsync(string? devId)
     {
         var currentUser = ParseUser.CurrentUser;
@@ -346,7 +352,6 @@ public class ParseDeviceSessionService : ILiveSessionManagerService, IDisposable
                     };
                     realm.WriteCopy(copyConfig);
 
-                    // Stream-compress to disk (minimal RAM usage even for 50k+ rows)
                     using var input = File.OpenRead(tempRealmPath);
                     using var output = File.Create(tempGzPath);
                     using var gzip = new GZipStream(output, CompressionLevel.Optimal);
@@ -361,13 +366,11 @@ public class ParseDeviceSessionService : ILiveSessionManagerService, IDisposable
                 _logger.LogInformation("Compressed .realm backup: {KB} KB ({Songs} songs, {Events} events)",
                     compressedBytes.Length / 1024, songCount, eventCount);
 
-                string fileName = $"backup_{currentUser.ObjectId}_{DateTime.UtcNow.Ticks}.realm.gz";
-                var backupFile = new ParseFile(fileName, compressedBytes, "application/gzip");
-                await backupFile.SaveAsync(ParseClient.Instance);
-
+                string fileName = $"backup_{currentUser.ObjectId}_{DateTime.UtcNow.Ticks}";
                 var parameters = new Dictionary<string, object>
             {
-                { "backupFile", backupFile },
+                { "fileBase64", Convert.ToBase64String(compressedBytes) },
+                { "fileName", fileName },
                 { "songCount", songCount },
                 { "eventCount", eventCount },
                 { "deviceName", DeviceInfo.Name },
@@ -375,7 +378,8 @@ public class ParseDeviceSessionService : ILiveSessionManagerService, IDisposable
                 { "schemaVersion", (long)schemaVer }
             };
 
-                await ParseClient.Instance.CallCloudCodeFunctionAsync<IDictionary<string, object>>("saveBackupReference", parameters);
+                await ParseClient.Instance.CallCloudCodeFunctionAsync<IDictionary<string, object>>(
+                    "saveBackupReference", parameters);
                 return true;
             }
             catch (Exception ex)
@@ -403,6 +407,7 @@ public class ParseDeviceSessionService : ILiveSessionManagerService, IDisposable
             return true;
         }
     }
+
     private static readonly HttpClient _httpClient = new();
 
     public async Task<bool> RestoreBackupAsync(string backupObjectId, bool replaceWholeDbIfSamePlatform = true)
@@ -617,11 +622,12 @@ public class ParseDeviceSessionService : ILiveSessionManagerService, IDisposable
         try
         {
             var parameters = new Dictionary<string, object>
-        {
-            { "backupObjectId", backupObjectId }
-        };
+            {
+                { "backupObjectId", backupObjectId }
+            };
 
-            var metaData = await ParseClient.Instance.CallCloudCodeFunctionAsync<IDictionary<string, object>>("getLatestBackupUrl", null);
+
+            var metaData = await ParseClient.Instance.CallCloudCodeFunctionAsync<IDictionary<string, object>>("getLatestBackupUrl", parameters);
 
             if (!metaData.TryGetValue("url", out object? value))
             {

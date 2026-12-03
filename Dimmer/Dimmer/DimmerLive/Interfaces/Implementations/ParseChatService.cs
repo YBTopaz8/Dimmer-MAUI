@@ -91,11 +91,61 @@ public partial class ParseChatService : ObservableObject, IChatService, IDisposa
                 })
                 .Subscribe();
 
-          
+            if (currentUser is null)
+            {
+                currentUser = _authService.CurrentUserValue;
+            }
+            
+            if (currentUser != null)
+            {
+                var convoQuery = new ParseQuery<ChatConversation>(ParseClient.Instance)
+                    .WhereEqualTo("participants", ParseClient.Instance.CreateObjectWithoutData<ParseUser>(currentUser.ObjectId))
+                    .Include(x=>x.participants)
+                    .Include(x=>x.LastMessage);
 
+                _conversationSubscription = _liveQueryClient.Subscribe(convoQuery);
+                _conversationSubscription.On(Subscription.Event.Create, c => _conversationsCache.AddOrUpdate(c));
+                _conversationSubscription.On(Subscription.Event.Update, c => _conversationsCache.AddOrUpdate(c));
+                _conversationSubscription.On(Subscription.Event.Enter, c => _conversationsCache.AddOrUpdate(c));
+                _conversationSubscription.On(Subscription.Event.Delete, c => _conversationsCache.Remove(c));
+
+                LoadMyConversationsAsync()
+                    .FireAndForget(ex => _logger.LogError(ex, "Failed loading initial conversations"));
+            }
 
             _disposables.Add(Disposable.Create(() => _conversationSubscription?.UnsubscribeNow()));
             _logger.LogInformation("ChatService listeners started.");
+        }
+    }
+
+    public async Task LoadMyConversationsAsync()
+    {
+        var currentUser = _authService.CurrentUserValue;
+        if (currentUser == null) return;
+
+        var query = new ParseQuery<ChatConversation>(ParseClient.Instance)
+            .WhereEqualTo("participants", ParseClient.Instance.CreateObjectWithoutData<ParseUser>(currentUser.ObjectId))
+            .Include(x=>x.participants)
+            .Include(x=>x.LastMessage)
+            .OrderByDescending(x=>x.LastMessageTimestamp)
+            .Limit(50);
+
+        var convos = await query.FindAsync();
+        _conversationsCache.Edit(u => u.AddOrUpdate(convos));
+    }
+
+    public async Task MarkConversationAsReadAsync(string conversationId)
+    {
+        if (string.IsNullOrEmpty(conversationId)) return;
+        try
+        {
+            await ParseClient.Instance.CallCloudCodeFunctionAsync<IDictionary<string, object>>(
+                "markConversationAsRead",
+                new Dictionary<string, object> { { "conversationId", conversationId } });
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Failed marking conversation {ConvoId} as read", conversationId);
         }
     }
 
@@ -131,7 +181,7 @@ public partial class ParseChatService : ObservableObject, IChatService, IDisposa
         {
             var messageQuery = new ParseQuery<ChatMessage>(ParseClient.Instance)
                 .WhereEqualTo("conversation", conversation)
-                ;
+                .OrderBy(x=>x.CreatedAt).Limit(100);
             var initialMessages = await messageQuery.FindAsync();
             cache.Edit(updater => updater.AddOrUpdate(initialMessages));
 
@@ -200,49 +250,28 @@ public partial class ParseChatService : ObservableObject, IChatService, IDisposa
 
     public string Username
     { get; set; }
-      
-    public async Task SendTextMessageAsync(ChatConversation conversation, string text, string? receverObjectId = null,SongModelView? song=null)
+
+    public async Task SendTextMessageAsync(ChatConversation conversation, string text, string? messageType = "Text")
     {
-        if (string.IsNullOrWhiteSpace(text))
-            return;
-        Username=  DeviceInfo.Current.Platform +" "+ DeviceInfo.VersionString +" "+  DeviceInfo.Manufacturer;
+        if (string.IsNullOrWhiteSpace(text) || conversation == null) return;
 
-        receverObjectId = receverObjectId ?? Username;
-        try
+        var currentUser = _authService.CurrentUserValue;
+        if (currentUser == null) return;
+
+        string displayDevice = $"{DeviceInfo.Current.Platform} {DeviceInfo.Current.Name}";
+
+        var message = new ChatMessage
         {
-            
-            var message = new ChatMessage
-            {
+            Text = text,
+            MessageType = messageType ?? "Text",
+        };
+        message.Conversation =  ParseClient.Instance.CreateObjectWithoutData<ChatConversation>(conversation.ObjectId);
+        message.UserSenderId = currentUser.ObjectId;
+        message.UserName = currentUser.Username;
+        message["deviceInfo"] = displayDevice;
+        message["readBy"] = new List<string> { currentUser.ObjectId };
 
-                //Sender = _authService.CurrentUserValue,
-                Text = text,
-                MessageType = "Text",
-                
-            };
-
-            if(Username is null)
-            {
-Username = "Unknown User "+Guid.NewGuid();
-            }
-            message["conversation"] = ParseClient.Instance.CreateObjectWithoutData<ChatConversation>( conversation.ObjectId);
-            message["Username"]=Username;
-            message["senderId"] = receverObjectId; // For Cloud Code use
-            
-            message["UserSenderId"] = receverObjectId; // For Cloud Code use
-            if (song is not null && !string.IsNullOrEmpty(song.FilePath))
-            {
-                return;
-           
-
-            }
-            Debug.WriteLine($"Saving message {text}");
-            // ACLs are best handled by a beforeSave trigger in Cloud Code
-            await message.SaveAsync();
-        }
-        catch (Exception ex)
-        {
-            Debug.WriteLine(ex.Message);
-        }
+        await message.SaveAsync();
     }
 
 
