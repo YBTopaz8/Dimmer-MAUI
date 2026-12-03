@@ -165,16 +165,22 @@ public static class ServiceRegistration
         services.AddSingleton<AchievementsViewModel>();
         services.AddSingleton<SongAchievementsViewModel>();
 
-        services.AddSingleton<ChatViewModel>(); 
+        services.AddSingleton<ChatViewModel>();
+
+
+        services.AddSingleton<StatShareCardService>();
 
         // stats
 
         services.AddSingleton<ArtistStatsService>();
+        services.AddSingleton<AlbumStatsService>();
         services.AddSingleton<GeneralStatsService>();
         services.AddSingleton<PlaylistStatsService>();
         services.AddSingleton<SongStatsService>();
+
         services.AddSingleton<SongStatsViewModel>();
         services.AddTransient<ArtistStatsViewModel>();
+        services.AddTransient<AlbumStatsViewModel>();
         services.AddTransient<GeneralStatsViewModel>();
         return services;
     }

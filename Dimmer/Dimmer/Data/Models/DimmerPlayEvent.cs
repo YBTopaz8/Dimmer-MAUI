@@ -34,6 +34,7 @@ public partial class DimmerPlayEvent : RealmObject, IRealmObjectWithObjectId
     /// Gets or sets the song name.
     /// </summary>
     public string? SongName { get; set; }
+
     /// <summary>
     /// Indicates the type of play action performed.
     /// Possible VALID values for <see cref="PlayType" />:

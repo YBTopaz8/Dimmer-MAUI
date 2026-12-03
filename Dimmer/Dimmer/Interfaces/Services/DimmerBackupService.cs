@@ -217,26 +217,33 @@ public class DimmerBackupService
 
                 var backupEvents = backupRealm.All<DimmerPlayEvent>()
                     .AsEnumerable()
-                    .Select(e => new
+                    .Select(e =>
                     {
-                        e.Id,
-                        e.SongName,
-                        e.ArtistName,
-                        e.AlbumName,
-                        e.CoverImagePath,
-                        e.IsFav,
-                        e.PlayType,
-                        e.PlayTypeStr,
-                        e.DatePlayed,
-                        e.WasPlayCompleted,
-                        e.PositionInSeconds,
-                        e.EventDate,
-                        e.DeviceName,
-                        e.DeviceFormFactor,
-                        e.DeviceModel,
-                        e.DeviceManufacturer,
-                        e.DeviceVersion,
-                        TitleDurationKey = e.SongsLinkingToThisEvent.FirstOrDefault()?.TitleDurationKey
+                        string titleDurationKey = e.SongsLinkingToThisEvent.Any()
+                            ? e.SongsLinkingToThisEvent.AsEnumerable().FirstOrDefault()?.TitleDurationKey ?? string.Empty
+                            : string.Empty;
+
+                        return new
+                        {
+                            e.Id,
+                            e.SongName,
+                            e.ArtistName,
+                            e.AlbumName,
+                            e.CoverImagePath,
+                            e.IsFav,
+                            e.PlayType,
+                            e.PlayTypeStr,
+                            e.DatePlayed,
+                            e.WasPlayCompleted,
+                            e.PositionInSeconds,
+                            e.EventDate,
+                            e.DeviceName,
+                            e.DeviceFormFactor,
+                            e.DeviceModel,
+                            e.DeviceManufacturer,
+                            e.DeviceVersion,
+                            TitleDurationKey = titleDurationKey
+                        };
                     })
                     .ToList();
 

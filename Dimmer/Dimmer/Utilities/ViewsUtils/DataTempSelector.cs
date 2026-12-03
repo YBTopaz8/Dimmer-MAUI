@@ -2,42 +2,35 @@
 // A simple enum to make our view modes clear
 public enum SongViewMode
 {
-    SimpleList,
-    DetailedGrid
-}
 
+    Linear,
+    Search,
+    Grid,
+    MultiSelect
+}
 public class SongTemplateSelector : DataTemplateSelector
 {
-    // These properties will be set from XAML
-    public DataTemplate PlayingTemplate { get; set; }
-    public DataTemplate LyricsAvailableTemplate { get; set; }
-    public DataTemplate DefaultTemplate { get; set; }
+    public DataTemplate? LinearTemplate { get; set; }
+    public DataTemplate? SearchTemplate { get; set; }
+    public DataTemplate? GridTemplate { get; set; }
+    public DataTemplate? MultiSelectTemplate { get; set; }
+    public DataTemplate? IsFavoriteTemplate { get; set; }
+    public SongViewMode CurrentMode { get; set; } = SongViewMode.Linear;
 
-    private static int _callCount = 0;
-
-    // This is the core method that MAUI calls for each item
     protected override DataTemplate OnSelectTemplate(object item, BindableObject container)
     {
-        _callCount++;
-        Debug.WriteLine($"[TemplateSelector] OnSelectTemplate called. Total calls: {_callCount}");
-
-        // The 'container' is the CollectionView. Its BindingContext is our ViewModel!
-        var viewModel = container.BindingContext as BaseViewModel;
         if (item is not SongModelView song)
-            return DefaultTemplate;
+            return LinearTemplate!;
 
-        // 2. Apply our logic in order of priority.
-        if (song.IsCurrentPlayingHighlight)
+        return CurrentMode switch
         {
-            return PlayingTemplate;
-        }
-
-        if (song.HasLyrics)
-        {
-            return LyricsAvailableTemplate;
-        }
-
-        // 3. If no other condition was met, return the default.
-        return DefaultTemplate;
+            SongViewMode.Search => SearchTemplate!,
+            SongViewMode.Grid => GridTemplate!,
+            SongViewMode.MultiSelect => MultiSelectTemplate!,
+            // Example of per-item logic inside Linear mode:
+            // _ when song.IsNowPlaying => NowPlayingTemplate!,
+            
+            _ => LinearTemplate!
+        };
     }
 }
