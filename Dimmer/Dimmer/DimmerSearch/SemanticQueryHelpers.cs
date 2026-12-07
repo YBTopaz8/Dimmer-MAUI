@@ -173,7 +173,7 @@ public static class SemanticQueryHelpers
         };
 
         if (propValue == null)
-            return string.Empty;
+            return null;
 
         if (propValue is IComparable comparable)
             return comparable;

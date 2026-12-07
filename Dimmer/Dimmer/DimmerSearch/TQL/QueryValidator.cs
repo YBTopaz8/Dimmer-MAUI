@@ -49,6 +49,29 @@ public static class QueryValidator
                     var result = ValidateValueForField(fieldDef, tokens[valueIndex]);
                     if (!result.IsValid)
                         return result;
+
+                    int nextIndex = valueIndex + 1;
+
+                    // Skip attached unit token if Lexer splits "5m" into "5" + "m"
+                    if (fieldDef.Type == FieldType.Duration &&
+                        tokens[valueIndex].Type == TokenType.Number &&
+                        nextIndex < tokens.Count &&
+                        tokens[nextIndex].Type == TokenType.Identifier &&
+                        tokens[nextIndex].Position == tokens[valueIndex].Position + tokens[valueIndex].Text.Length &&
+                        tokens[nextIndex].Text.ToLowerInvariant() is "s" or "m" or "h")
+                    {
+                        nextIndex++;
+                    }
+
+                    // Validate upper bound of range (e.g., year:2000-2010 or len:2:00-4:00)
+                    if (fieldDef.Type is FieldType.Numeric or FieldType.Duration &&
+                        nextIndex + 1 < tokens.Count &&
+                        tokens[nextIndex].Type == TokenType.Minus)
+                    {
+                        var upperResult = ValidateValueForField(fieldDef, tokens[nextIndex + 1]);
+                        if (!upperResult.IsValid)
+                            return upperResult;
+                    }
                 }
             }
         }

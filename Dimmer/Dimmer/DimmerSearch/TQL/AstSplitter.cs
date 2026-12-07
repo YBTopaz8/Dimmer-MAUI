@@ -75,6 +75,7 @@ public static class AstSplitter
 
     private static bool IsDatabaseNode(IQueryNode node) => node switch
     {
+        ClauseNode c when c.Operator == "~" => false,
         ClauseNode c when FieldRegistry.FieldsByAlias.TryGetValue(c.Field, out var def) && def.Type == FieldType.Date => false,
         ClauseNode => true,
         InNode i when FieldRegistry.FieldsByAlias.TryGetValue(i.Field, out var def) && def.Type != FieldType.Date => true,

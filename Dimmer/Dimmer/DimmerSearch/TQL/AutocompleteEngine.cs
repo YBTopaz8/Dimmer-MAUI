@@ -67,12 +67,11 @@ public class AutocompleteEngine
 
             if (fieldDef.Type == FieldType.Date)
             {
-                var dateSuggestions = new List<string>
-    {
-        "today", "yesterday", "this week", "last week",
-        "morning", "afternoon", "evening", "night",
-        "never", "ago(\"\")"
-    };
+                var dateSuggestions = new List<string> {
+                        "today", "yesterday", "this week", "last week",
+                        "morning", "afternoon", "evening", "night",
+                        "never", "ago(\"\")"
+                    };
                 return dateSuggestions
                     .Where(s => s.StartsWith(valuePrefix, StringComparison.OrdinalIgnoreCase))
                     .ToObservableCollection();

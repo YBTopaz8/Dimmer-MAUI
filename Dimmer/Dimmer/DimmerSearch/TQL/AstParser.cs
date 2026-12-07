@@ -165,6 +165,12 @@ public class AstParser
         {
             if (peekToken.Text.Equals("chance", StringComparison.OrdinalIgnoreCase))
                 return ParseChanceClause();
+
+            if (peekToken.Text.Equals("matchall", StringComparison.OrdinalIgnoreCase))
+            {
+                Consume(TokenType.Identifier);
+                return ParseResult<IQueryNode>.Ok(new ClauseNode("any", "matchall", ""));
+            }
         }
 
         if (Peek().Type == TokenType.Identifier && Peek(1).Type == TokenType.Colon)
@@ -293,6 +299,12 @@ public class AstParser
             {
                 var peek = Peek();
 
+                if (peek.Type == TokenType.Identifier &&
+                    peek.Text.Equals("chance", StringComparison.OrdinalIgnoreCase) &&
+                    Peek(1).Type == TokenType.LeftParen)
+                    break;
+
+
                 // Stop if the next word starts a valid field:value clause
                 if (peek.Type == TokenType.Identifier &&
                     Peek(1).Type == TokenType.Colon &&
@@ -332,6 +344,15 @@ public class AstParser
             return ParseResult<IQueryNode>.Ok(new ClauseNode(field, op, valueText, isNegated: isNegated));
         }
 
+        if (fieldDef?.Type == FieldType.Duration &&
+            lastConsumed.Type == TokenType.Number &&
+            Peek().Type == TokenType.Identifier &&
+            Peek().Position == lastConsumed.Position + lastConsumed.Text.Length &&
+            Peek().Text.ToLowerInvariant() is "s" or "m" or "h")
+        {
+            valueText += Consume(TokenType.Identifier).Value!.Text;
+        }
+
         // Numeric / Duration range (e.g., year:2000-2010, len:2:00-4:00)
         if (Match(TokenType.Minus))
         {
@@ -339,7 +360,18 @@ public class AstParser
             {
                 var upperValRes = Consume(Peek().Type);
                 if (!upperValRes.IsSuccess) return ParseResult<IQueryNode>.Fail(upperValRes.Error, upperValRes.ErrorPosition);
-                return ParseResult<IQueryNode>.Ok(new ClauseNode(field, "-", valueText, upperValRes.Value!.Text, isNegated));
+
+                string upperText = upperValRes.Value!.Text;
+                if (fieldDef?.Type == FieldType.Duration &&
+                    upperValRes.Value.Type == TokenType.Number &&
+                    Peek().Type == TokenType.Identifier &&
+                    Peek().Position == upperValRes.Value.Position + upperText.Length &&
+                    Peek().Text.ToLowerInvariant() is "s" or "m" or "h")
+                {
+                    upperText += Consume(TokenType.Identifier).Value!.Text;
+                }
+
+                return ParseResult<IQueryNode>.Ok(new ClauseNode(field, "-", valueText, upperText, isNegated));
             }
         }
 
@@ -365,9 +397,9 @@ public class AstParser
         }
 
         // Allow two-word relative dates like "this week", "last month", "last year"
-        if (first.Type == TokenType.Identifier &&
-            first.Text.Equals("this", StringComparison.OrdinalIgnoreCase) ||
-            first.Text.Equals("last", StringComparison.OrdinalIgnoreCase))
+        if (first.Type is TokenType.Identifier or TokenType.Last &&
+            (first.Text.Equals("this", StringComparison.OrdinalIgnoreCase) ||
+             first.Text.Equals("last", StringComparison.OrdinalIgnoreCase)))
         {
             if (Peek().Type == TokenType.Identifier &&
                 Peek().Text.ToLowerInvariant() is "week" or "month" or "year")
@@ -531,26 +563,41 @@ public class AstParser
                 var bParenRes = Consume(TokenType.LeftParen, "Expected '(' after 'between'.");
                 if (!bParenRes.IsSuccess) return ParseResult<IQueryNode>.Fail(bParenRes.Error, bParenRes.ErrorPosition);
 
-                var olderValToken = Consume(TokenType.StringLiteral, "Expected the 'older' time string.");
+                var olderValToken = Consume(TokenType.StringLiteral, "Expected the start/older date string.");
                 if (!olderValToken.IsSuccess) return ParseResult<IQueryNode>.Fail(olderValToken.Error, olderValToken.ErrorPosition);
 
-                var commaRes = Consume(TokenType.Comma, "Expected a comma ',' separating the two date ranges.");
+                var commaRes = Consume(TokenType.Comma, "Expected a comma ',' separating the two dates.");
                 if (!commaRes.IsSuccess) return ParseResult<IQueryNode>.Fail(commaRes.Error, commaRes.ErrorPosition);
 
-                var newerValToken = Consume(TokenType.StringLiteral, "Expected the 'newer' time string.");
+                var newerValToken = Consume(TokenType.StringLiteral, "Expected the end/newer date string.");
                 if (!newerValToken.IsSuccess) return ParseResult<IQueryNode>.Fail(newerValToken.Error, newerValToken.ErrorPosition);
 
-                var rbParenRes = Consume(TokenType.RightParen, "Expected ')' after the second time string.");
+                var rbParenRes = Consume(TokenType.RightParen, "Expected ')' after the second date string.");
                 if (!rbParenRes.IsSuccess) return ParseResult<IQueryNode>.Fail(rbParenRes.Error, rbParenRes.ErrorPosition);
 
-                var olderTimeSpan = ParseTimeSpan(olderValToken.Value!.Text);
-                var newerTimeSpan = ParseTimeSpan(newerValToken.Value!.Text);
+                string startText = olderValToken.Value!.Text;
+                string endText = newerValToken.Value!.Text;
 
-                if (!olderTimeSpan.IsSuccess) return ParseResult<IQueryNode>.Fail(olderTimeSpan.Error, olderValToken.ErrorPosition);
-                if (!newerTimeSpan.IsSuccess) return ParseResult<IQueryNode>.Fail(newerTimeSpan.Error, newerValToken.ErrorPosition);
+                // Support absolute dates like between("2023-01-01", "2023-12-31")
+                if (DateTimeOffset.TryParse(startText, System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.AssumeUniversal, out var startDate) &&
+                    DateTimeOffset.TryParse(endText, System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.AssumeUniversal, out var endDate))
+                {
+                    if (startDate > endDate)
+                        return ParseResult<IQueryNode>.Fail("The first date in 'between' must be earlier than the second.", olderValToken.Value.Position);
+
+                    node = new ClauseNode(field, "-", startText, endText, isNegated);
+                    return ParseResult<IQueryNode>.Ok(node);
+                }
+
+                // Otherwise parse relative time spans like between("30d", "7d")
+                var olderTimeSpan = ParseTimeSpan(startText);
+                var newerTimeSpan = ParseTimeSpan(endText);
+
+                if (!olderTimeSpan.IsSuccess) return ParseResult<IQueryNode>.Fail(olderTimeSpan.Error, olderValToken.Value.Position);
+                if (!newerTimeSpan.IsSuccess) return ParseResult<IQueryNode>.Fail(newerTimeSpan.Error, newerValToken.Value.Position);
 
                 if (olderTimeSpan.Value < newerTimeSpan.Value)
-                    return ParseResult<IQueryNode>.Fail("The first date in 'between' must be older than the second.", olderValToken.Value.Position);
+                    return ParseResult<IQueryNode>.Fail("The first span in 'between' must be older than the second.", olderValToken.Value.Position);
 
                 node = new FuzzyDateNode(field, FuzzyDateNode.Qualifier.Between, op, olderTimeSpan.Value, newerTimeSpan.Value);
                 return ParseResult<IQueryNode>.Ok(isNegated ? new NotNode(node) : node);

@@ -68,6 +68,7 @@ public class CommandEvaluator
                     return new ViewAlbumAction(Math.Max(0, albumIndex - 1));
                 return new NoAction();
 
+
             case "scrollto":
                 return new ScrollToPlayingAction();
 

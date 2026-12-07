@@ -15,7 +15,7 @@ public class AstEvaluator
         LogicalNode n => EvaluateLogical(n, song),
         NotNode n => !Evaluate(n.NodeToNegate, song),
         ClauseNode n => EvaluateClause(n, song),
-        RandomChanceNode n => (Math.Abs(song.Id.GetHashCode()) % 100) < n.Percentage,
+        RandomChanceNode n => ((song.Id.GetHashCode() & 0x7FFFFFFF) % 100) < n.Percentage,
         FuzzyDateNode n => EvaluateFuzzyDate(n, song),
         DaypartNode n => EvaluateDaypart(n, song),
         InNode n => EvaluateInClause(n, song),
@@ -27,12 +27,57 @@ public class AstEvaluator
         if (!FieldRegistry.FieldsByAlias.TryGetValue(node.Field, out var fieldDef))
             return false;
 
-        string songValue = SemanticQueryHelpers.GetStringProp(song, fieldDef.PropertyName);
-        bool result = node.Values.Any(val => songValue.Equals(val, StringComparison.OrdinalIgnoreCase));
+        bool result = fieldDef.Type switch
+        {
+            FieldType.Numeric or FieldType.Duration =>
+                CheckNumericIn(song, fieldDef, node.Values),
+
+            FieldType.Boolean =>
+                node.Values.Any(val =>
+                {
+                    string b = val.Trim().ToLowerInvariant();
+                    bool expected = b is "true" or "yes" or "1" or "oui";
+                    return SemanticQueryHelpers.GetBoolProp(song, fieldDef.PropertyName) == expected;
+                }),
+
+            FieldType.Date =>
+                CheckDateIn(song, fieldDef, node.Values),
+
+            _ =>
+                node.Values.Any(val =>
+                    SemanticQueryHelpers.GetStringProp(song, fieldDef.PropertyName)
+                        .Equals(val, StringComparison.OrdinalIgnoreCase))
+        };
 
         return node.IsNegated ? !result : result;
-    }
 
+    }
+    private static bool CheckNumericIn(SongModel song, FieldDefinition fieldDef, IReadOnlyList<string> values)
+    {
+        double songVal = SemanticQueryHelpers.GetNumericProp(song, fieldDef.PropertyName);
+        foreach (var val in values)
+        {
+            if (TryParseNumericOrDuration(fieldDef.Type, val, out double targetVal) &&
+                Math.Abs(songVal - targetVal) < 0.001)
+            {
+                return true;
+            }
+        }
+        return false;
+    }
+    private static bool CheckDateIn(SongModel song, FieldDefinition fieldDef, IReadOnlyList<string> values)
+    {
+        var songDate = SemanticQueryHelpers.GetDateProp(song, fieldDef.PropertyName);
+        if (songDate == null) return false;
+
+        foreach (var val in values)
+        {
+            var (start, end) = ParseDateValue(val);
+            if (start != DateTimeOffset.MinValue && songDate.Value >= start && songDate.Value <= end)
+                return true;
+        }
+        return false;
+    }
     private bool EvaluateLogical(LogicalNode node, SongModel song)
     {
         bool leftResult = Evaluate(node.Left, song);
