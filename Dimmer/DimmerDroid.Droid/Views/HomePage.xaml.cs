@@ -25,9 +25,13 @@ namespace Dimmer.Views;
 public partial class HomePage : ContentPage
 {
     GeneralStatsService _generalStatsService;
-    public HomePage(BaseViewModelAnd viewModelAnd,GeneralStatsService generalStatsSer,  LastFMViewModel lastFMVM, LoginViewModel loginVM, GeneralStatsViewModel generalStatsVM)
+    StatShareCardService _shareCardService;
+    public HomePage(BaseViewModelAnd viewModelAnd, GeneralStatsService generalStatsSer,
+         StatShareCardService statService, LastFMViewModel lastFMVM, LoginViewModel loginVM, GeneralStatsViewModel generalStatsVM)
     {
         InitializeComponent();
+
+        _shareCardService=statService;
         BindingContext = viewModelAnd;
         MyViewModel = viewModelAnd;
         MyLastFMViewModel = lastFMVM;
@@ -1352,8 +1356,11 @@ public partial class HomePage : ContentPage
         var selector = (SongTemplateSelector)Resources["SongSelector"];
         selector.CurrentMode = newMode;
 
-        // Toggle DevExpress multi-selection automatically
-        if (newMode == SongViewMode.MultiSelect)
+        bool isMulti = newMode == SongViewMode.MultiSelect;
+        MultiSelectBar.IsVisible = isMulti;
+        MainPageGooeyBtn.IsVisible = !isMulti; // prevent overlap at bottom-right
+
+        if (isMulti)
         {
             SongsCV.SelectionMode = SelectionMode.Multiple;
         }
@@ -1497,7 +1504,14 @@ public partial class HomePage : ContentPage
             _previousBrowseMode = _currentViewMode;
             ApplySongViewMode(SongViewMode.MultiSelect);
             SongsCV.SelectedItems = new List<object> { song };
-            try { HapticFeedback.Default.Perform(HapticFeedbackType.LongPress); } catch { }
+            try 
+            { 
+                HapticFeedback.Default.Perform(HapticFeedbackType.LongPress); 
+            } 
+            catch 
+            { 
+            
+            }
         }
     }
 
@@ -1505,25 +1519,34 @@ public partial class HomePage : ContentPage
     {
         ApplySongViewMode(_previousBrowseMode);
     }
-    private List<SongModelView> GetSelectedSongs() =>
-    SongsCV.SelectedItems?.OfType<SongModelView>().ToList() ?? [];
+    private List<SongModelView> GetSelectedSongs()
+    {
+        return SongsCV.SelectedItems?.OfType<SongModelView>().ToList() ?? [];
+    }
 
     private void SongsCV_SelectionChanged(object sender, CollectionViewSelectionChangedEventArgs e)
     {
-        //int count = SongsCV.SelectedItems?.Count() ?? 0;
-        //int total = (SongsCV.ItemsSource as System.Collections.ICollection)?.Count ?? 0;
+        int count = SongsCV.SelectedItems?.OfType<SongModelView>().Count() ?? 0;
 
-        //MultiCountLabel.Text = $"{count} selected";
-        //MultiSelectAllChip.Text = (total > 0 && count == total) ? "Clear" : "Select All";
+        int total = SongsCV.VisibleItemCount;
+
+        MultiCountLabel.Text = $"{count} selected";
+        MultiSelectAllChip.Text = (total > 0 && count == total) ? "Clear" : "Select All";
     }
 
     private void MultiSelectAllChip_Tap(object sender, HandledEventArgs e)
     {
-        if (SongsCV.ItemsSource is not System.Collections.IEnumerable src) return;
-        var all = src.OfType<object>().ToList();
-        //int current = SongsCV.SelectedItems?.Count ?? 0;
+        var visibleSongs = new List<object>();
+        for (int i = 0; i < SongsCV.VisibleItemCount; i++)
+        {
+            int handle = SongsCV.GetItemHandleByVisibleIndex(i);
+            if (SongsCV.GetItem(handle) is SongModelView s)
+                visibleSongs.Add(s);
+        }
 
-        //SongsCV.SelectedItems = current == all.Count ? new List<object>() : all;
+        int current = SongsCV.SelectedItems?.OfType<SongModelView>().Count() ?? 0;
+
+        SongsCV.SelectedItems = current == visibleSongs.Count ? new List<object>() : visibleSongs;
     }
 
     private void ExitMultiSelect_Tap(object sender, HandledEventArgs e) => ExitMultiSelect();
@@ -1553,11 +1576,121 @@ public partial class HomePage : ContentPage
         ExitMultiSelect();
 
         var payload = await _generalStatsService.BuildCustomWrappedAsync(options);
-        //string pngPath = await _shareCardService.RenderWrappedCardPngAsync(payload);
-        //await Share.Default.RequestAsync(new ShareFileRequest
-        //{
-        //    Title = $"Dimmer Wrapped ({ids.Count} tracks)",
-        //    File = new ShareFile(pngPath, "image/png")
-        //});
+
+        var pngPath = await StatShareCardService.RenderWrappedCardPngAsync(payload);
+        await Share.Default.RequestAsync(new ShareFileRequest
+        {
+            Title = $"Dimmer Wrapped ({ids.Count} tracks)",
+            File = new ShareFile(pngPath, "image/png")
+        });
+    }
+
+    private void ToggleMultiSelect_Clicked(object sender, TouchEventArgs e)
+    {
+
+        MainPageGooeyBtn.IsOpen = false;
+
+        if (_currentViewMode == SongViewMode.MultiSelect)
+        {
+            ExitMultiSelect();
+            return;
+        }
+
+        _previousBrowseMode = _currentViewMode;
+        ApplySongViewMode(SongViewMode.MultiSelect);
+        SongsCV.SelectedItems = new List<object>();
+
+        try { HapticFeedback.Default.Perform(HapticFeedbackType.LongPress); } 
+        catch 
+        {
+
+        }
+    }
+
+    private void CycleViewModeFab_Clicked(object sender, TouchEventArgs e)
+    {
+        if (_currentViewMode == SongViewMode.MultiSelect)
+        {
+            ExitMultiSelect();
+            return;
+        }
+
+        var nextMode = _currentViewMode switch
+        {
+            SongViewMode.Linear => SongViewMode.Grid,
+            SongViewMode.Grid => SongViewMode.Search,
+            _ => SongViewMode.Linear
+        };
+
+        _previousBrowseMode = nextMode;
+        ApplySongViewMode(nextMode);
+    }
+
+    private async void MultiQueue_Tap(object sender, HandledEventArgs e)
+    {
+        var songs = GetSelectedSongs();
+        if (songs.Count == 0) return;
+
+        MyViewModel.AddToNext(songs);
+        ExitMultiSelect();
+        await new Toast { Text = $"Queued {songs.Count} songs next", Duration = ToastDuration.Short }.Show();
+    }
+
+    private async void MultiFavorite_Tap(object sender, HandledEventArgs e)
+    {
+        var songs = GetSelectedSongs();
+        if (songs.Count == 0) return;
+
+        foreach (var s in songs)
+            await MyViewModel.AddFavoriteRatingToSongAsync(s);
+
+        ExitMultiSelect();
+    }
+
+    private async void MultiAddPlaylist_Tap(object sender, HandledEventArgs e)
+    {
+        var songs = GetSelectedSongs();
+        if (songs.Count == 0) return;
+
+        string? playlistName = await Shell.Current.DisplayPromptAsync(
+            "Add to Playlist",
+            $"Enter playlist name for {songs.Count} song(s)",
+            keyboard: Keyboard.Text,
+            placeholder: "e.g. Late Night Mix");
+
+        if (string.IsNullOrWhiteSpace(playlistName))
+            return;
+
+        string cleanName = playlistName.Trim();
+        await MyViewModel.AddToPlaylistAsync(cleanName, songs, cleanName);
+        ExitMultiSelect();
+
+        await new Toast
+        {
+            Text = $"Added {songs.Count} song(s) to {cleanName}",
+            Duration = ToastDuration.Short
+        }.Show();
+    }
+    private async void SwipeQueueNextItem_Tap(object sender, SwipeItemTapEventArgs e)
+    {
+        if (SongsCV.GetItem(e.ItemHandle) is not SongModelView song)
+            return;
+
+        MyViewModel.AddToNext([song]);
+        try { HapticFeedback.Default.Perform(HapticFeedbackType.Click); } catch { }
+        await new Toast { Text = $"Added {song.Title} next in queue", Duration = ToastDuration.Short }.Show();
+    }
+
+    private async void SwipeFavItem_Tap(object sender, SwipeItemTapEventArgs e)
+    {
+        if (SongsCV.GetItem(e.ItemHandle) is not SongModelView song)
+            return;
+
+        try { HapticFeedback.Default.Perform(HapticFeedbackType.Click); } catch { }
+
+        if (song.IsFavorite)
+            await MyViewModel.RemoveSongFromFavoriteAsync(song);
+        else
+            await MyViewModel.AddFavoriteRatingToSongAsync(song);
     }
 }

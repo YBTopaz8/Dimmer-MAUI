@@ -197,7 +197,7 @@
                                             <Label
                                                 FontSize="12"
                                                 Opacity="0.6"
-                                                Text="{Binding ReleaseYear, StringFormat='Year {0}'}" />
+                                                Text="{Binding ArtistsString}" />
                                         </VerticalStackLayout>
 
                                         <Label

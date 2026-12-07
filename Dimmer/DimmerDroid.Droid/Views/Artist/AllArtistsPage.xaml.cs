@@ -25,6 +25,22 @@ public partial class AllArtistsPage : ContentPage
 
         // Apply initial clean A-Z sort natively in DevExpress
         ApplyNativeSort(nameof(ArtistModelView.Name), DataSortOrder.Ascending);
+    
+        MyViewModel.WhenPropertyChanged(nameof(MyViewModel.ArtistAlbumsTabsIndex), v=>MyViewModel.ArtistAlbumsTabsIndex
+        ).Subscribe(index =>
+        {
+            switch (index)
+            {
+                case 1:
+                    if (!MyViewModel.IsAlbumInitialized)
+                    {
+                        MyViewModel.SetupAlbumPipeline();
+                    }
+                    break;
+                default:
+                    break;
+            }
+        });
     }
 
 
@@ -201,20 +217,17 @@ public partial class AllArtistsPage : ContentPage
        
     }
 
-    private void ArtistsCV_Tap(object sender, DevExpress.Maui.CollectionView.CollectionViewGestureEventArgs e)
+    private async void ArtistsCV_Tap(object sender, DevExpress.Maui.CollectionView.CollectionViewGestureEventArgs e)
     {
         var artist = ArtistsCV.GetItem(e.ItemHandle) as ArtistModelView;
 
         if (artist is null) return;
         artist.IsLoadingArtist = true;
-        // 2. Lazy load songs/albums only when expanded the first time!
-        if ((artist.AlbumsByArtist == null || artist.AlbumsByArtist.Count == 0))
-        {
-
-            artist.RefreshAlbumAndSongsFromDB(MyViewModel.RealmFactory, IncludeSongsInAlbum: true);
-        }
+                
         artist.IsLoadingArtist = false;
-        ArtistExpander.Show();
+        MyViewModel.SetSelectedArtist(artist);
+
+        await Shell.Current.GoToAsync(nameof(ArtistPage), true);
     }
 
     private void PlayAll_Clicked(object sender, EventArgs e)

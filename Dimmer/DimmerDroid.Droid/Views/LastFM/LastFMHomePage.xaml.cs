@@ -32,6 +32,7 @@ public partial class LastFMHomePage : ContentPage
     private async void DXButton_Clicked(object sender, EventArgs e)
     {
         MyLastFMViewModel.LastFMName = "YBTopaz8";
+        LastFMViewModel.LastFMUNameStatic = "YBTopaz8";
         await MyLastFMViewModel.LoginToLastfmAsync();
     }
 

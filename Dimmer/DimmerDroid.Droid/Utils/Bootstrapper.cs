@@ -35,7 +35,7 @@ internal class Bootstrapper
             services.Replace(ServiceDescriptor.Singleton<BaseViewModel>(
     sp => sp.GetRequiredService<BaseViewModelAnd>()));
             services.AddSingleton<SettingsPage>();
-        services.AddSingleton<AllAlbumsPage>();
+        //services.AddSingleton<AllAlbumsPage>();
         services.AddSingleton<DimmerLiveLogin>();
         services.AddSingleton<RemoteDeviceViewPage>();
 

@@ -1,9 +1,11 @@
+using AndroidX.Media3.Extractor.Metadata.Id3;
 using Dimmer.Interfaces.Services.Interfaces.FileProcessing.FileProcessorUtils;
 using Dimmer.NativeServices;
 using Dimmer.Views.LastFM;
 using Google.Android.Material.Dialog;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using static Dimmer.Data.Models.LastFMUser;
 
 namespace DimmerDroid.Droid;
 
@@ -329,7 +331,6 @@ public partial class MainActivity : MauiAppCompatActivity
     }
         if (
             typeOfCurrentPage == typeof(AllArtistsPage) ||
-            typeOfCurrentPage == typeof(AllAlbumsPage) ||
             typeOfCurrentPage == typeof(LastFMHomePage)||
             typeOfCurrentPage == typeof(SettingsPage))
         {
@@ -378,11 +379,34 @@ public partial class MainActivity : MauiAppCompatActivity
         ProcessIntent(intent);
     }
 
-    protected override void OnResume()
+    bool _isDialogActive = false;
+    protected async override void OnResume()
     {
         base.OnResume();
-        if (MyViewModel is null) return;
+        if (MyViewModel is null)
+        { 
+            MyViewModel = IPlatformApplication.Current!.Services.GetRequiredService<BaseViewModelAnd>();
+        }
         MyViewModel.IsBackGrounded = false;
+
+        if (_isDialogActive)
+            return;
+
+        var typee = LastFMViewModel.WindowActivationRequestTypeStatic;
+        if (typee == "Confirm LastFM")
+        {
+            _isDialogActive = true;
+            try
+            {
+                await MyViewModel.CheckToCompleteActivationAsync(typee,string.Empty);
+                
+            }
+            finally
+            {
+                // Ensure the flag is reset even if an error occurs
+                _isDialogActive = false;
+            }
+        }
     }
     protected override void OnPause()
     {

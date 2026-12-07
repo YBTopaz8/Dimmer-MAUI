@@ -391,11 +391,14 @@ public partial class BaseViewModelAnd : BaseViewModel, IDisposable
     }
     TextEdit? SearchBarTextEdit;
 
+    LastFMViewModel lastFMVM;
     public BaseViewModelAnd(IDimmerStateService dimmerStateService,
         IFolderPicker picker,
+    LastFMViewModel lastFMViewModel,
     DimmerBackupService backupService
         , MusicDataService musicDataService, IAppInitializerService appInitializerService, IDimmerAudioService audioServ, ISettingsService settingsService, ILyricsMetadataService lyricsMetadataService, SubscriptionManager subsManager, LyricsMgtFlow lyricsMgtFlow, ICoverArtService coverArtService, IFolderMgtService folderMgtService, IRepository<SongModel> songRepo, IDuplicateFinderService duplicateFinderService, IRepository<ArtistModel> artistRepo, IRepository<AlbumModel> albumModel, IRepository<GenreModel> genreModel, IDialogueService dialogueService, IRepository<PlaylistModel> playlistRepo, IRealmFactory realmFact, IFolderMonitorService folderServ, ILibraryScannerService libScannerService, IRepository<DimmerPlayEvent> dimmerPlayEventRepo, BaseAppFlow baseAppClass, ILastfmService lastfmService, ILogger<BaseViewModel> logger) : base(backupService,dimmerStateService, musicDataService, appInitializerService, audioServ, settingsService, lyricsMetadataService, subsManager, lyricsMgtFlow, coverArtService, folderMgtService, songRepo, duplicateFinderService, artistRepo, albumModel, genreModel, dialogueService, playlistRepo, realmFact, folderServ, libScannerService, dimmerPlayEventRepo, baseAppClass, lastfmService, logger)
     {
+        lastFMVM = lastFMViewModel;
         fPicker = picker;
         BackupService = backupService;
         this._logger = new LoggerFactory().CreateLogger<BaseViewModelAnd>();
@@ -446,10 +449,10 @@ public partial class BaseViewModelAnd : BaseViewModel, IDisposable
     }
 
     [RelayCommand]
-    void SeekToPosition(double position)
+    async Task SeekToPosition(double position)
     {
         IsProgrammaticSeek = true;
-        base.SeekTrackPositionAsync(position);
+        await base.SeekTrackPositionAsync(position);
     }
 
     [RelayCommand]
@@ -470,5 +473,43 @@ public partial class BaseViewModelAnd : BaseViewModel, IDisposable
 
     }
 
+    public async Task<bool> CheckToCompleteActivationAsync(string typee, string lastFMUname)
+    {
+        if (typee != "Confirm LastFM") return false;
 
+        try
+        {
+            
+            var res = await Shell.Current.DisplayActionSheetAsync("Confirm LastFM Authorization", "Cancel", null, "Yes, I authorized", "No, I did not authorize");
+
+
+
+            if (res == "Yes, I authorized")
+            {
+                await lastFMVM.CompleteLastFMLoginAsync(lastFMUname);
+            }
+            else if(res == "No, I did not authorize")
+            {
+                lastFMVM.IsLastFMAuthButtonClickable = true;
+
+                await Shell.Current.DisplayAlertAsync("Authorization Cancelled", "Last FM Authorization was cancelled.", "OK");
+                
+            }
+        }
+        catch (Exception ex)
+        {
+            // Log error: "Only a single ContentDialog can be open" 
+            // We catch this to prevent the app from crashing.
+            Debug.WriteLine(ex.Message);
+        }
+        finally
+        {
+            LastFMViewModel.WindowActivationRequestTypeStatic = string.Empty;
+        }
+
+        return true;
+    }
+    [ObservableProperty]
+    public partial int ArtistAlbumsTabsIndex { get; set; }
+    
 }

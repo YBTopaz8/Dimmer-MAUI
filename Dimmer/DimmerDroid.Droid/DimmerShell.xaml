@@ -32,19 +32,13 @@
                 FlyoutIcon="house.png"
                 Route="HomePage" />
         </Tab>
-        <Tab Title="Artists/Albums" Icon="musicalbum.png">
-            <ShellContent
-                Title="Artists"
-                ContentTemplate="{DataTemplate artistPages:AllArtistsPage}"
-                FlyoutIcon="artistt.png"
-                Route="AllArtistsPage" />
-            <ShellContent
-                Title="Albums"
-                ContentTemplate="{DataTemplate albumPages:AllAlbumsPage}"
-                FlyoutIcon="musicalbum.png"
-                Route="AllAlbumsPage" />
 
-        </Tab>
+        <ShellContent
+            Title="Artists"
+            ContentTemplate="{DataTemplate artistPages:AllArtistsPage}"
+            Icon="artistt.png"
+            Route="AllArtistsPage" />
+
 
 
 
@@ -73,6 +67,11 @@
                 Route="DimmerStats" />
 
         </Tab>
+        <ShellContent
+            Title="LastFM"
+            ContentTemplate="{DataTemplate lastFMPages:LastFMHomePage}"
+            Icon="lastfm.png"
+            Route="LastFMHomePage" />
         <Tab Title="Settings" Icon="settings.png">
 
 
