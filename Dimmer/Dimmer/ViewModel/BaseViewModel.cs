@@ -32,7 +32,7 @@ using EventHandler = System.EventHandler;
 
 namespace Dimmer.ViewModel;
 
-public partial class BaseViewModel : ObservableObject,  IDisposable
+public partial class BaseViewModel : ObservableObject, IDisposable
 {
     [ObservableProperty]
     public partial TimeSpan CurrentTrackPosition { get; set; }
@@ -102,7 +102,7 @@ public partial class BaseViewModel : ObservableObject,  IDisposable
         RealmFactory = RealmFact;
 
 
-      
+
 
         _searchQuerySubject = new BehaviorSubject<string>("");
 
@@ -144,9 +144,9 @@ public partial class BaseViewModel : ObservableObject,  IDisposable
     }
     async partial void OnIsBackGroundedChanging(bool oldValue, bool newValue)
     {
-        if(newValue)
+        if (newValue)
         {
-           await OnAppClosingAsync();
+            await OnAppClosingAsync();
         }
     }
     private readonly BehaviorSubject<PageRequest> _pagingController = new(new PageRequest(0, 50));
@@ -171,7 +171,7 @@ public partial class BaseViewModel : ObservableObject,  IDisposable
                     var artMV = artistInDB.ToArtistModelView()!;
                     artMV.ImagePath ??= artistInDB.Songs?
                                     .AsEnumerable().FirstOrDefault(x => !string.IsNullOrEmpty(x.CoverImagePath))?
-                                    .CoverImagePath ?? string.Empty ;
+                                    .CoverImagePath ?? string.Empty;
                     return artMV;
                 }
             )
@@ -180,12 +180,12 @@ public partial class BaseViewModel : ObservableObject,  IDisposable
              .AutoRefresh(artist => artist.TotalSongsByArtist)
         .AutoRefresh(artist => artist.TotalAlbumsByArtist)
              .AutoRefresh(artist => artist.Name)
-             
+
            .Sort(ArtistSortSubject)
             .ObserveOn(RxSchedulers.UI)
             .Bind(out _artistCollection)
             .DisposeMany()
-           
+
             .Subscribe(changes =>
             {
                 IsLoading = false;
@@ -243,13 +243,13 @@ public partial class BaseViewModel : ObservableObject,  IDisposable
         // Build the reactive pipeline
         var pipeline = _realm.All<AlbumModel>()
             .OrderBy(p => p.Name)
-            .AsObservableChangeSet() 
+            .AsObservableChangeSet()
             .Transform(album =>
             {
-                    var albumMV = album.ToAlbumModelView()!;
-                    albumMV.ImagePath = album.SongsInAlbum?
-                    .AsEnumerable().FirstOrDefault(x => !string.IsNullOrEmpty(x.CoverImagePath))?
-                    .CoverImagePath;
+                var albumMV = album.ToAlbumModelView()!;
+                albumMV.ImagePath = album.SongsInAlbum?
+                .AsEnumerable().FirstOrDefault(x => !string.IsNullOrEmpty(x.CoverImagePath))?
+                .CoverImagePath;
                 return albumMV;
             })
             .Filter(_albumFilterSubject)
@@ -261,6 +261,7 @@ public partial class BaseViewModel : ObservableObject,  IDisposable
            .Do(_ =>
            {
                IsLoading = false;
+               IsAlbumInitialized = true;
            }) // Set false when first batch arrives
             .Subscribe(
                 onNext: _ => { },
@@ -271,7 +272,7 @@ public partial class BaseViewModel : ObservableObject,  IDisposable
             .DisposeWith(CompositeDisposables);
 
         pipeline.DisposeWith(CompositeDisposables);
-        IsAlbumInitialized = true;
+
     }
 
     /// <summary>
@@ -317,15 +318,15 @@ public partial class BaseViewModel : ObservableObject,  IDisposable
         // Build the reactive pipeline
         var pipeline = _realm.All<DimmerPlayEvent>()
             .OrderByDescending(p => p.EventDate)
-            .AsObservableChangeSet() 
+            .AsObservableChangeSet()
             .Filter(x => x.SongId != null) // Optional: filter out invalid events
-            //.Sort(SortExpressionComparer<DimmerPlayEvent>.Descending(x => x.EventDate))
-            //.Page(_pagingController) 
+                                           //.Sort(SortExpressionComparer<DimmerPlayEvent>.Descending(x => x.EventDate))
+                                           //.Page(_pagingController) 
             .Transform(playEvent => playEvent.ToDimmerPlayEventView()!)
             .ObserveOn(RxSchedulers.UI)
             .Bind(out _dimmerEventsCollection)
             .DisposeMany()
-           
+
             .Subscribe(changes =>
             {
                 IsLoading = false;
@@ -367,7 +368,7 @@ public partial class BaseViewModel : ObservableObject,  IDisposable
     private const int PAGE_SIZE = 50; // Keep this small and snappy
     private int _totalItemsCount = 0;
 
-    
+
     private bool _isPipelineActive = false;
 
 
@@ -394,7 +395,7 @@ public partial class BaseViewModel : ObservableObject,  IDisposable
         using var tmpRealm = RealmFactory.GetRealmInstance();
         _totalItemsCount = tmpRealm.All<DimmerPlayEvent>().Count();
         TotalPages = (int)Math.Ceiling((double)_totalItemsCount / PAGE_SIZE);
-       
+
 
         // Now that we are called from the View, RxSchedulers.UI will be valid
         SetupHistoryPipeline();
@@ -556,7 +557,7 @@ public partial class BaseViewModel : ObservableObject,  IDisposable
             })
             .DisposeWith(CompositeDisposables);
 
-       
+
 
 
 
@@ -592,7 +593,7 @@ public partial class BaseViewModel : ObservableObject,  IDisposable
 
         var endTime = DateTime.Now;
         var duration = endTime - startTime;
-      
+
         // Initialize background caching with proper error handling and cancellation support
         // Dispose existing token if it exists (e.g., if this method is called multiple times)
         _backgroundCachingCts?.Cancel();
@@ -620,8 +621,8 @@ public partial class BaseViewModel : ObservableObject,  IDisposable
               });
 
         IsInitialized = true;
-  Debug.WriteLine(
-            $"{DateTime.Now}: Finished InitializeAllVMCoreComponentsAsync in {duration.TotalSeconds} seconds.");
+        Debug.WriteLine(
+                  $"{DateTime.Now}: Finished InitializeAllVMCoreComponentsAsync in {duration.TotalSeconds} seconds.");
 
         return;
     }
@@ -802,7 +803,7 @@ public partial class BaseViewModel : ObservableObject,  IDisposable
 
                 },
                 ex => _logger.LogError(ex, "Error in CurrentSongObs subscription")));
-       
+
 
         _subsMgr.Add(
             _audioService.SpeedObs
@@ -812,7 +813,7 @@ public partial class BaseViewModel : ObservableObject,  IDisposable
                     CurrentSpeed = Convert.ToSingle(speed);
                 },
                 ex => _logger.LogError(ex, "Error in CurrentSongObs subscription")));
-       
+
         _subsMgr.Add(
            _audioService.PeakLevelsObs
         .ObserveOn(RxSchedulers.UI)
@@ -940,36 +941,43 @@ public partial class BaseViewModel : ObservableObject,  IDisposable
     }
     public void StartTQLPipeLine()
     {
-       if( IsTQLInitialized )return;
-      
+        if (IsTQLInitialized) return;
+
         IsFirstBoot = true;
 
         _facetGenerationTrigger
-        .ObserveOn(RxSchedulers.Background) // Keep it off the UI thread
-        .Subscribe(async songIds =>
-        {
+              .ObserveOn(RxSchedulers.Background)
+              .Select(songIds => Observable.FromAsync(async ct =>
+              {
+                  var songsForFacet = await GetOrderedSongsFromIdsAsync(songIds.AsEnumerable());
+                  if (ct.IsCancellationRequested || songsForFacet is null)
+                      return null;
 
-
-            var songsForFacet = await GetOrderedSongsFromIdsAsync(songIds.AsEnumerable());
-            if (songsForFacet is not null)
-            {
-
-                var facets = FacetEngine.GenerateFacets(songsForFacet);
-                RxSchedulers.UI.ScheduleTo(() =>
-                {
-                    // 2. Apply Facets
-                    if (facets != null)
-                    {
-                        ActiveArtistFacets = facets.Artists.Count > 1 ? facets.Artists : new List<FacetItem>();
-                        ActiveAlbumFacets = facets.Albums.Count > 1 ? facets.Albums : new List<FacetItem>();
-                        ActiveGenreFacets = facets.Genres.Count > 1 ? facets.Genres : new List<FacetItem>();
-                        HasAlbumFacets = facets.Albums.Count > 1 ? true : false;
-                        HasArtistsFacets = facets.Artists.Count > 1 ? true : false;
-
-                    }
-                });
-            }
-        });
+                  return FacetEngine.GenerateFacets(songsForFacet);
+              }))
+              .Switch()
+              .ObserveOn(RxSchedulers.UI)
+              .Subscribe(facets =>
+              {
+                  if (facets != null)
+                  {
+                      ActiveArtistFacets = facets.Artists.Count > 1 ? facets.Artists : new List<FacetItem>();
+                      ActiveAlbumFacets = facets.Albums.Count > 1 ? facets.Albums : new List<FacetItem>();
+                      ActiveGenreFacets = facets.Genres.Count > 1 ? facets.Genres : new List<FacetItem>();
+                      HasAlbumFacets = facets.Albums.Count > 1;
+                      HasArtistsFacets = facets.Artists.Count > 1;
+                  }
+                  else
+                  {
+                      ActiveArtistFacets = new List<FacetItem>();
+                      ActiveAlbumFacets = new List<FacetItem>();
+                      ActiveGenreFacets = new List<FacetItem>();
+                      HasAlbumFacets = false;
+                      HasArtistsFacets = false;
+                  }
+              },
+              ex => _logger.LogError(ex, "Facet generation failed"))
+              .DisposeWith(CompositeDisposables);
 
 
 
@@ -978,23 +986,19 @@ public partial class BaseViewModel : ObservableObject,  IDisposable
        .Throttle(TimeSpan.FromMilliseconds(250), RxSchedulers.Background)
        .DistinctUntilChanged()
         .ObserveOn(RxSchedulers.UI)
-
        .Do(query =>
        {
-           RxSchedulers.UI.ScheduleTo(() =>
-           {
-               IsTqlBusy = true;
+           IsTqlBusy = true;
 
-               TQLUserSearchErrorMessage = string.Empty; // Clear old errors!
-               Debug.WriteLine($"[UI] Query updated: {query}");
-           });
+           TQLUserSearchErrorMessage = string.Empty; // Clear old errors!
+           Debug.WriteLine($"[UI] Query updated: {query}");
        })
        .ObserveOn(RxSchedulers.Background)
        .Select(query =>
        {
            return Observable.FromAsync(ct => Task.Run(async () => await PerformSearchBackgroundAsync(query, ct), ct));
        })
-       
+
        .Switch() // Now switching between observables that already target UI
        .ObserveOn(RxSchedulers.UI)
        .Subscribe(result =>
@@ -1006,7 +1010,7 @@ public partial class BaseViewModel : ObservableObject,  IDisposable
        ex =>
        {
            Debug.WriteLine($"[Error] {ex.Message}");
-           _logger.LogError(ex, "Search pipeline crashed"); 
+           _logger.LogError(ex, "Search pipeline crashed");
            TQLUserSearchErrorMessage = "Engine Error: " + ex.Message;
            IsTqlBusy = false;
        })
@@ -1014,10 +1018,10 @@ public partial class BaseViewModel : ObservableObject,  IDisposable
         IsTQLInitialized = true;
     }
     [ObservableProperty] public partial IReadOnlyList<FacetItem> ActiveArtistFacets { get; set; }
-    [ObservableProperty] public partial IReadOnlyList<FacetItem> ActiveAlbumFacets {get;set;}
-    [ObservableProperty] public partial bool HasAlbumFacets {get;set;}
-    [ObservableProperty] public partial bool HasArtistsFacets {get;set;}
-    [ObservableProperty] public partial IReadOnlyList<FacetItem> ActiveGenreFacets {get;set;}
+    [ObservableProperty] public partial IReadOnlyList<FacetItem> ActiveAlbumFacets { get; set; }
+    [ObservableProperty] public partial bool HasAlbumFacets { get; set; }
+    [ObservableProperty] public partial bool HasArtistsFacets { get; set; }
+    [ObservableProperty] public partial IReadOnlyList<FacetItem> ActiveGenreFacets { get; set; }
 
 
     private void ApplySearchResults(SearchResult? result)
@@ -1037,15 +1041,14 @@ public partial class BaseViewModel : ObservableObject,  IDisposable
             // Wire up Autocomplete if the error implies a missing value
             if (result.ErrorMessage.Contains("Expected a value") || result.ErrorMessage.Contains("Unknown field"))
             {
-                // Optional: Trigger your Autocomplete UI dropdown here using the logic 
-                // from the AutocompleteEngine enhancement discussed earlier.
+
             }
             return;
         }
 
         TQLUserSearchErrorMessage = string.Empty;
 
-        
+
 
         // 3. Update the UI List (Instantly fast now!)
         if (result.Results != null)
@@ -1063,24 +1066,23 @@ public partial class BaseViewModel : ObservableObject,  IDisposable
 
         IsTqlBusy = false;
     }
+
     private async Task<SearchResult?> PerformSearchBackgroundAsync(string queryText, CancellationToken ct)
     {
         using var realmm = RealmFactory.GetRealmInstance();
-        int totalDbCount = realmm.All<SongModel>().Count();
+
 
         if (string.IsNullOrWhiteSpace(queryText))
         {
             var allSongs = realmm.All<SongModel>().OrderByDescending(s => s.DateCreated).ToList();
 
-            var songsForFacet = await GetOrderedSongsFromIdsAsync(allSongs.Select(x => x.Id));
+            var ids = allSongs.Select(x => x.Id).ToList().AsReadOnly();
+            _facetGenerationTrigger.OnNext(ids);
+
+            var songsForFacet = await GetOrderedSongsFromIdsAsync(ids);
             SearchResult searchR;
             RxSchedulers.UI.ScheduleTo(() => IsLibraryEmpty = allSongs.Count == 0);
 
-            //if (songsForFacet is not null)
-            //{
-
-
-            //    var facets = FacetEngine.GenerateFacets(songsForFacet);
 
 
             searchR = new SearchResult
@@ -1151,17 +1153,20 @@ public partial class BaseViewModel : ObservableObject,  IDisposable
 
             if (plan.Shuffle != null)
             {
-                var random = new Random();
                 if (plan.Shuffle.IsBiased && plan.Shuffle.BiasField != null)
                 {
                     var grouped = intermediateList
-                        .GroupBy(s => SemanticQueryHelpers.GetComparableProp(s, plan.Shuffle.BiasField.PropertyName) ?? "null")
-                        .SelectMany(g => g.OrderBy(_ => random.Next()));
-                    intermediateList = plan.Shuffle.BiasDirection == TQLSortDirection.Descending ? grouped.Reverse() : grouped;
+                        .GroupBy(s => SemanticQueryHelpers.GetComparableProp(s, plan.Shuffle.BiasField.PropertyName));
+
+                    var orderedGroups = plan.Shuffle.BiasDirection == TQLSortDirection.Descending
+                        ? grouped.OrderBy(g => g.Key is null).ThenByDescending(g => g.Key)
+                        : grouped.OrderBy(g => g.Key is null).ThenBy(g => g.Key);
+
+                    intermediateList = orderedGroups.SelectMany(g => g.OrderBy(_ => Random.Shared.Next()));
                 }
                 else
                 {
-                    intermediateList = intermediateList.OrderBy(_ => random.Next());
+                    intermediateList = intermediateList.OrderBy(_ => Random.Shared.Next());
                 }
 
                 if (plan.Shuffle.Count < int.MaxValue)
@@ -1179,12 +1184,15 @@ public partial class BaseViewModel : ObservableObject,  IDisposable
             if (ct.IsCancellationRequested) return null;
 
             // 7. Materialize final list and Map to ViewModels ON THE BACKGROUND THREAD
-            var realizedFinalList = intermediateList.ToList();
+            var realizedFinalList = intermediateList.Where(x => !x.IsHidden).ToList();
 
-            ReadOnlyCollection<ObjectId>? nextList = intermediateList.AsEnumerable().Select(x => x.Id).ToList().AsReadOnly();
+            ReadOnlyCollection<ObjectId>? nextList = realizedFinalList.Select(x => x.Id).ToList().AsReadOnly();
+
             _facetGenerationTrigger.OnNext(nextList);
 
             var viewModels = realizedFinalList.Select(x => x.ToSongModelView()!).ToList();
+
+
 
             // Change this at the bottom of PerformSearchBackground:
             ICommandAction? commandAction = null;
@@ -1229,7 +1237,7 @@ public partial class BaseViewModel : ObservableObject,  IDisposable
         switch (action)
         {
             case ReplaceQueueAction rep:
-                
+
                 //_playbackQueue.Clear();
                 //_playbackQueue.AddRange(rep.Songs);
 
@@ -1255,7 +1263,7 @@ public partial class BaseViewModel : ObservableObject,  IDisposable
                 break;
         }
     }
-    [ObservableProperty] public partial bool CanSkipPage { get; set; } 
+    [ObservableProperty] public partial bool CanSkipPage { get; set; }
     [ObservableProperty] public partial bool IsFirstBoot { get; set; }
     public async Task CleanDatabaseOnBootAsync()
     {
@@ -1472,7 +1480,7 @@ public partial class BaseViewModel : ObservableObject,  IDisposable
     private async Task HeavierBackGroundLoadings(IEnumerable<string>? folders)
     {
         try
-        {            
+        {
             // 1. Set up watchers immediately (this is now fast)
             //await _folderMgtService.StartWatchingConfiguredFoldersAsync();
 
@@ -1489,7 +1497,7 @@ public partial class BaseViewModel : ObservableObject,  IDisposable
 
             //await this.FindDuplicatesAsync();
         }
-        catch (Exception ex )
+        catch (Exception ex)
         {
             _logger.LogError(ex.Message, ex);
         }
@@ -1550,10 +1558,10 @@ public partial class BaseViewModel : ObservableObject,  IDisposable
             //    });
             //}
 
-            
-           
 
-            
+
+
+
         }
         catch (Exception ex)
         {
@@ -1594,13 +1602,13 @@ public partial class BaseViewModel : ObservableObject,  IDisposable
             CurrentTqlQueryUI = processedNewText;
         }
 
-        
+
         _searchQuerySubject.OnNext(processedNewText);
 
     }
 
-  
-   
+
+
 
     partial void OnCurrentTqlQueryChanged(string oldValue, string newValue)
     {
@@ -1744,21 +1752,21 @@ public partial class BaseViewModel : ObservableObject,  IDisposable
         if (ids.Count == 0)
             return new List<SongModelView>();
 
-        
+
         string rql = "Id IN {" + string.Join(", ", ids.Select((_, i) => $"${i}")) + "}";
 
-        
+
         QueryArgument[] args = ids.Select(id => (QueryArgument)id).ToArray();
 
-        
+
         var songsFromDb = await songRepo.QueryWithRQLAsync(rql, args);
 
-        
+
         var songMap = songsFromDb.ToDictionary(s => s.Id);
         var orderedSongs = ids
             .Select(id => songMap.TryGetValue(id, out var song) ? song.ToSongModelView() : null)
             .Where(s => s != null)
-            
+
             .ToList();
 
         return orderedSongs;
@@ -1777,19 +1785,19 @@ public partial class BaseViewModel : ObservableObject,  IDisposable
         if (appModel is not null && appModel.Count > 0)
         {
             var appmodel = appModel[0];
-           await realmm.WriteAsync(
-                () =>
-                {
-                    appmodel.LastKnownQuery = CurrentTqlQuery;
-                    appmodel.LastKnownPlaybackQuery = CurrentPlaybackQuery;
-                    appmodel.LastKnownPlaybackQueueIndex = _currentPlayinSongIndexInPlaybackQueue;
-                    appmodel.LastKnownShuffleState = IsShuffleActive;
-                    appmodel.LastKnownRepeatState = (int)CurrentRepeatMode;
-                    appmodel.LastKnownPosition = CurrentTrackPositionSeconds;
-                    appmodel.CurrentSongId = CurrentPlayingSongView.Id.ToString();
-                    //appmodel.ScrobbleToLastFM = ScrobbleToLastFM;
-                    appmodel.KeepScreenOnDuringLyrics = KeepScreenOnDuringLyrics;
-                });
+            await realmm.WriteAsync(
+                 () =>
+                 {
+                     appmodel.LastKnownQuery = CurrentTqlQuery;
+                     appmodel.LastKnownPlaybackQuery = CurrentPlaybackQuery;
+                     appmodel.LastKnownPlaybackQueueIndex = _currentPlayinSongIndexInPlaybackQueue;
+                     appmodel.LastKnownShuffleState = IsShuffleActive;
+                     appmodel.LastKnownRepeatState = (int)CurrentRepeatMode;
+                     appmodel.LastKnownPosition = CurrentTrackPositionSeconds;
+                     appmodel.CurrentSongId = CurrentPlayingSongView.Id.ToString();
+                     //appmodel.ScrobbleToLastFM = ScrobbleToLastFM;
+                     appmodel.KeepScreenOnDuringLyrics = KeepScreenOnDuringLyrics;
+                 });
             realmm.Add(appmodel, true);
         }
         else
@@ -1806,7 +1814,7 @@ public partial class BaseViewModel : ObservableObject,  IDisposable
                 //VolumeLevelPreference = _audioService.Volume,
                 IsDarkModePreference = Application.Current?.UserAppTheme == AppTheme.Dark,
                 RepeatModePreference = (int)CurrentRepeatMode,
-                
+
                 ShuffleStatePreference = IsShuffleActive,
                 IsStickToTop = IsStickToTop,
                 //ScrobbleToLastFM = ScrobbleToLastFM,
@@ -1815,20 +1823,20 @@ public partial class BaseViewModel : ObservableObject,  IDisposable
                 CurrentLanguage = CultureInfo.CurrentCulture.TwoLetterISOLanguageName,
                 CurrentCountry = RegionInfo.CurrentRegion.TwoLetterISORegionName,
             };
-          await  realmm.WriteAsync(
-                () =>
-                {
-                    realmm.Add(newAppModel);
-                });
+            await realmm.WriteAsync(
+                  () =>
+                  {
+                      realmm.Add(newAppModel);
+                  });
 
         }
     }
 
     [ObservableProperty]
-    public partial AppStateModel CurrentAppState { get;  set; }
+    public partial AppStateModel CurrentAppState { get; set; }
 
     [ObservableProperty]
-    public partial bool OpenMediaUIOnNotificationTap { get;  set; }
+    public partial bool OpenMediaUIOnNotificationTap { get; set; }
     public async Task OnAppOpeningAsync()
     {
         try
@@ -1880,7 +1888,7 @@ public partial class BaseViewModel : ObservableObject,  IDisposable
                 if (!string.IsNullOrEmpty(CurrentAppState.CurrentSongId) &&
                     ObjectId.TryParse(CurrentAppState.CurrentSongId, out var songId))
                 {
-                    SongModel? songModel=new();
+                    SongModel? songModel = new();
                     if (songId == ObjectId.Empty)
                     {
 
@@ -1889,7 +1897,7 @@ public partial class BaseViewModel : ObservableObject,  IDisposable
 
                     if (songModel != null && !string.IsNullOrEmpty(songModel.TitleDurationKey))
                     {
-                        
+
                         CurrentPlayingSongView = songModel.ToSongModelView()!;
                     }
                     else
@@ -1907,7 +1915,7 @@ public partial class BaseViewModel : ObservableObject,  IDisposable
                     CurrentPlayingSongView = new();
                 }
 
-              
+
 
             }
             else
@@ -1927,7 +1935,7 @@ public partial class BaseViewModel : ObservableObject,  IDisposable
                     RepeatModePreference = (int)CurrentRepeatMode,
                     ShuffleStatePreference = IsShuffleActive,
                     IsStickToTop = IsStickToTop,
-                    ScrobbleToLastFM= true,
+                    ScrobbleToLastFM = true,
                     CurrentTheme = Application.Current?.UserAppTheme.ToString() ?? "Unspecified",
                     CurrentLanguage = CultureInfo.CurrentCulture.TwoLetterISOLanguageName,
                     CurrentCountry = RegionInfo.CurrentRegion.TwoLetterISORegionName,
@@ -1984,10 +1992,10 @@ public partial class BaseViewModel : ObservableObject,  IDisposable
     //called to trigger toggling
     public virtual void ToggleDimmerTheme()
     {
-        
+
     }
 
-   
+
 
     public virtual CurrentAppTheme GetCurrentAppTheme()
     {
@@ -1998,8 +2006,8 @@ public partial class BaseViewModel : ObservableObject,  IDisposable
     [RelayCommand]
     public void ToggleAppTheme()
     {
-        
-        
+
+
 
         //save to db for next boot
         using var realm = RealmFactory.GetRealmInstance();
@@ -2007,7 +2015,7 @@ public partial class BaseViewModel : ObservableObject,  IDisposable
             () =>
             {
                 var setting = realm.All<AppStateModel>().LastOrDefaultNullSafe();
-                
+
                 if (setting != null)
                 {
                     setting.IsDarkModePreference = CurrentTheme == CurrentAppTheme.Dark;
@@ -2022,7 +2030,7 @@ public partial class BaseViewModel : ObservableObject,  IDisposable
                 }
 
                 realm.Add(setting);
-                
+
             });
         IsDarkModeOn = Application.Current?.UserAppTheme == AppTheme.Dark;
     }
@@ -2088,7 +2096,7 @@ public partial class BaseViewModel : ObservableObject,  IDisposable
     //public RuleBasedPlaybackManager PlaybackManager { get; }
 
     #region private fields
-    
+
     public SourceList<SongModelView> SearchResultsHolder { get; } = new();
     public ReadOnlyObservableCollection<SongModelView> SearchResults { get; }
     private readonly ObservableCollectionExtended<SongModelView> _searchResultsInternal = new();
@@ -2098,12 +2106,12 @@ public partial class BaseViewModel : ObservableObject,  IDisposable
     private ReadOnlyObservableCollection<ArtistModelView> _artistCollection;
 
     public ReadOnlyObservableCollection<ArtistModelView> ArtistsCollection => _artistCollection;
-        
-        private ReadOnlyObservableCollection<AlbumModelView> _albumsCollection;
+
+    private ReadOnlyObservableCollection<AlbumModelView> _albumsCollection;
 
     public ReadOnlyObservableCollection<PlaylistModelView> PlaylistsCollection => _playlistsCollection;
-        
-        private ReadOnlyObservableCollection<PlaylistModelView> _playlistsCollection;
+
+    private ReadOnlyObservableCollection<PlaylistModelView> _playlistsCollection;
 
     public ReadOnlyObservableCollection<AlbumModelView> AlbumsCollection => _albumsCollection;
     private readonly CommandEvaluator commandEvaluator = new();
@@ -2141,7 +2149,7 @@ public partial class BaseViewModel : ObservableObject,  IDisposable
     // Cancellation token for background cover art caching to prevent memory issues on Android
     private CancellationTokenSource? _backgroundCachingCts;
 
-   
+
 
     #endregion
 
@@ -2368,7 +2376,7 @@ public partial class BaseViewModel : ObservableObject,  IDisposable
 
             _audioService.SetPreferredOutputDevice(newValue);
         }
-    }  
+    }
     [ObservableProperty] public partial string? SelectedSortingMode { get; set; }
 
     [ObservableProperty] public partial bool IsAscending { get; set; }
@@ -2396,7 +2404,7 @@ public partial class BaseViewModel : ObservableObject,  IDisposable
             //Debugger.Break();
         }
     }
-  
+
 
     [ObservableProperty]
     public partial bool IsShuffleActive { get; set; }
@@ -2453,7 +2461,7 @@ public partial class BaseViewModel : ObservableObject,  IDisposable
     }
 
     [ObservableProperty]
-    public partial string LeftVuDb { get; set; }= "-60.0 dB";
+    public partial string LeftVuDb { get; set; } = "-60.0 dB";
 
     [ObservableProperty]
     public partial double LeftVuLevel { get; set; } = 0.0;
@@ -2727,7 +2735,7 @@ public partial class BaseViewModel : ObservableObject,  IDisposable
         SelectedAudioDevice = device;
         await LoadAllAudioDevices();
     }
-#endregion
+    #endregion
 
     [ObservableProperty]
     public partial SongModelView CurrentPlayingSongView { get; set; }
@@ -2750,11 +2758,11 @@ public partial class BaseViewModel : ObservableObject,  IDisposable
 
     private IDialogueService _dialogueService;
 
-   
+
 
     [RelayCommand]
     private void LogoutFromLastfm() { lastfmService.Logout(); }
-   
+
 
 
 
@@ -2780,7 +2788,7 @@ public partial class BaseViewModel : ObservableObject,  IDisposable
     public partial Page? CurrentMAUIPage { get; set; }
     partial void OnCurrentMAUIPageChanged(Page? oldValue, Page? newValue)
     {
-        if(newValue is not null)
+        if (newValue is not null)
         {
             newValue.BindingContext = this;
         }
@@ -2806,41 +2814,41 @@ public partial class BaseViewModel : ObservableObject,  IDisposable
             var songInDb = realm.Find<SongModel>(newValue.Id);
             if (songInDb is not null)
             {
-               
+
                 if (!string.IsNullOrEmpty(songInDb.SyncLyrics))
                 {
                     SelectedSongLyricsObsCol = LyricsMgtFlow.GetListLyricsCol(songInDb.SyncLyrics).ToObservableCollection();
                 }
-                else if(SelectedSongLyricsObsCol?.Count >=1)
+                else if (SelectedSongLyricsObsCol?.Count >= 1)
                 {
-                    SelectedSongLyricsObsCol?.Clear();   
+                    SelectedSongLyricsObsCol?.Clear();
                 }
                 if (!songInDb.PlayHistory.Any())
                 {
                     newValue.PlayEvents = new();
                     return;
                 }
-                
 
-                
+
+
             }
         }
     }
 
     async partial void OnSelectedSongChanged(SongModelView? oldValue, SongModelView? newValue)
     {
-        
+
         if (newValue is not null)
         {
-            SelectedSecondDominantColor = await  ImageFilterUtils.GetDominantMauiColorAsync(newValue.CoverImagePath);
-            
-            if(SelectedSecondDominantColor is not null)
+            SelectedSecondDominantColor = await ImageFilterUtils.GetDominantMauiColorAsync(newValue.CoverImagePath);
+
+            if (SelectedSecondDominantColor is not null)
                 NotifySelectedSecondDomColorChange(SelectedSecondDominantColor.Red, SelectedSecondDominantColor.Green, SelectedSecondDominantColor.Blue, SelectedSecondDominantColor.Alpha);
         }
 
     }
 
-    public virtual void NotifySelectedSecondDomColorChange(float red,float green, float blue, float alpha)
+    public virtual void NotifySelectedSecondDomColorChange(float red, float green, float blue, float alpha)
     {
 
     }
@@ -2908,7 +2916,7 @@ public partial class BaseViewModel : ObservableObject,  IDisposable
 
     public async Task SaveUserNoteToSong(SongModelView songObject, string uNote)
     {
-      
+
         try
         {
             var addedNote = await _musicDataService.AddNoteToSong(songObject.Id, uNote);
@@ -3013,7 +3021,7 @@ public partial class BaseViewModel : ObservableObject,  IDisposable
     [ObservableProperty]
     public partial int ShellTabIndex { get; set; } = 0;
 
-    async partial  void OnShellTabIndexChanged(int oldValue, int newValue)
+    async partial void OnShellTabIndexChanged(int oldValue, int newValue)
     {
         switch (newValue)
         {
@@ -3022,7 +3030,7 @@ public partial class BaseViewModel : ObservableObject,  IDisposable
                 break;
 
             case 1:
-               await LoadAllAudioDevices();
+                await LoadAllAudioDevices();
 
                 break;
             default:
@@ -3035,7 +3043,7 @@ public partial class BaseViewModel : ObservableObject,  IDisposable
     public partial ObservableCollection<string> FolderPaths { get; set; } = new();
     partial void OnFolderPathsChanged(ObservableCollection<string> oldValue, ObservableCollection<string> newValue)
     {
-       
+
     }
 
     [ObservableProperty]
@@ -3098,16 +3106,16 @@ public partial class BaseViewModel : ObservableObject,  IDisposable
 
 
 
-  
 
 
-   
+
+
     [ObservableProperty]
-    public partial ObservableCollection<string> SortByFieldNameCollection { get; set; } = new() { "None","Title", "Artist Name", "Album Name", "Genre Name", "Duration", "Dims","Last Played","Last Added" };
-   
+    public partial ObservableCollection<string> SortByFieldNameCollection { get; set; } = new() { "None", "Title", "Artist Name", "Album Name", "Genre Name", "Duration", "Dims", "Last Played", "Last Added" };
+
     [ObservableProperty]
-    public partial ObservableCollection<string> SortByDirectionCollection { get; set; } = new() { "None", "Asc","Desc" };
-   
+    public partial ObservableCollection<string> SortByDirectionCollection { get; set; } = new() { "None", "Asc", "Desc" };
+
 
 
     [ObservableProperty]
@@ -3125,23 +3133,23 @@ public partial class BaseViewModel : ObservableObject,  IDisposable
             }
 
             AppTitle = $"{CurrentAppVersion} - {CurrentAppStage}";
-            
+
             CurrentTrackDurationSeconds = song.DurationInSeconds > 0 ? song.DurationInSeconds : 1;
 
-                var lp = new Progress<CoverProcessingProgress>(progress =>
-                {
-                    // Update the progress value as a double (0.0 to 1.0)
-                    CoverProgressValue = progress.TotalCount > 0
-                        ? (double)progress.ProcessedCount / progress.TotalCount
-                        : 0;
+            var lp = new Progress<CoverProcessingProgress>(progress =>
+            {
+                // Update the progress value as a double (0.0 to 1.0)
+                CoverProgressValue = progress.TotalCount > 0
+                    ? (double)progress.ProcessedCount / progress.TotalCount
+                    : 0;
 
-                    CoverProgressText = $"Processing lyrics: {progress.ProcessedCount}/{progress.TotalCount} ({progress.CurrentFile})";
+                CoverProgressText = $"Processing lyrics: {progress.ProcessedCount}/{progress.TotalCount} ({progress.CurrentFile})";
 
 
 
-                });
-                IsAppLoadingCovers = true;
-           
+            });
+            IsAppLoadingCovers = true;
+
 
         }
         catch (Exception ex)
@@ -3260,27 +3268,27 @@ public partial class BaseViewModel : ObservableObject,  IDisposable
                         }
                     }
                 }
-                
+
 
             }
         }
 
         if (finalImagePath is null)
         {
-          
+
             var pickedSong = RealmFactory.GetRealmInstance()
                 .All<SongModel>()
                 .Where(x => x.AlbumName == song.AlbumName)
                 .Where(x => !string.IsNullOrEmpty(x.CoverImagePath))
                 .FirstOrDefaultNullSafe();
-            if(pickedSong is not null)
-            { 
+            if (pickedSong is not null)
+            {
                 embeddedPicture = EmbeddedArtValidator.GetValidEmbeddedPicture(pickedSong.FilePath);
                 if (embeddedPicture != null)
                 {
                     finalImagePath = await _coverArtService.SaveOrGetCoverImageAsync(song.Id, song.FilePath, embeddedPicture);
                     // Report progress in a thread-safe way.
-                     currentProcessed = Interlocked.Increment(ref processedCount);
+                    currentProcessed = Interlocked.Increment(ref processedCount);
                     progress?.Report(new CoverProcessingProgress
                     {
                         ProcessedCount = currentProcessed,
@@ -3302,7 +3310,7 @@ public partial class BaseViewModel : ObservableObject,  IDisposable
 
         try
         {
-            
+
 
             _logger.LogTrace("Loaded cover art from new/cached path: {ImagePath}", finalImagePath);
 
@@ -3310,7 +3318,7 @@ public partial class BaseViewModel : ObservableObject,  IDisposable
             if (song.CoverImagePath != finalImagePath)
             {
                 // Report progress in a thread-safe way.
-                 currentProcessed = Interlocked.Increment(ref processedCount);
+                currentProcessed = Interlocked.Increment(ref processedCount);
                 progress?.Report(new CoverProcessingProgress
                 {
                     ProcessedCount = currentProcessed,
@@ -3326,7 +3334,7 @@ public partial class BaseViewModel : ObservableObject,  IDisposable
             _logger.LogError(ex, "Failed to load or update cover art from final path: {ImagePath}", finalImagePath);
         }
         // Report progress in a thread-safe way.
-         currentProcessed = Interlocked.Increment(ref processedCount);
+        currentProcessed = Interlocked.Increment(ref processedCount);
         progress?.Report(new CoverProcessingProgress
         {
             ProcessedCount = currentProcessed,
@@ -3337,7 +3345,7 @@ public partial class BaseViewModel : ObservableObject,  IDisposable
         return string.Empty;
     }
     [ObservableProperty]
-    public partial bool IsSliderBeingDragged { get;  set; }
+    public partial bool IsSliderBeingDragged { get; set; }
 
     [ObservableProperty]
     public partial double CoverProgressValue { get; set; }
@@ -3353,7 +3361,7 @@ public partial class BaseViewModel : ObservableObject,  IDisposable
 
         try
         {
-           
+
             // 1. Get the TOTAL count safely using a short-lived Realm instance
             int totalCount = 0;
             List<ObjectId> songsToProcessIds = new();
@@ -3395,21 +3403,21 @@ public partial class BaseViewModel : ObservableObject,  IDisposable
                         }
                     }
                 }
-               
-                    var lp = new Progress<CoverProcessingProgress>(progress =>
+
+                var lp = new Progress<CoverProcessingProgress>(progress =>
+                {
+                    RxSchedulers.UI.ScheduleTo(() =>
                     {
-                        RxSchedulers.UI.ScheduleTo(() =>
-                        {
-                            // Update the progress value as a double (0.0 to 1.0)
-                            CoverProgressValue = progress.TotalCount > 0
-                            ? (double)progress.ProcessedCount / progress.TotalCount
-                            : 0;
+                        // Update the progress value as a double (0.0 to 1.0)
+                        CoverProgressValue = progress.TotalCount > 0
+                        ? (double)progress.ProcessedCount / progress.TotalCount
+                        : 0;
 
-                            CoverProgressText = $"Processing lyrics: {progress.ProcessedCount}/{progress.TotalCount} ({progress.CurrentFile})";
-
-                        });
+                        CoverProgressText = $"Processing lyrics: {progress.ProcessedCount}/{progress.TotalCount} ({progress.CurrentFile})";
 
                     });
+
+                });
                 RxSchedulers.UI.ScheduleTo(() =>
                 {
 
@@ -3425,8 +3433,8 @@ public partial class BaseViewModel : ObservableObject,  IDisposable
 
                     if (needsProcessing)
                     {
-                        
-                        var coverImagePath = await LoadAndCacheCoverArtAsync(songView,lp, totalCount,processedCount);
+
+                        var coverImagePath = await LoadAndCacheCoverArtAsync(songView, lp, totalCount, processedCount);
                         RxSchedulers.UI.ScheduleTo(() =>
                         {
                             var songInRes = SearchResults.FirstOrDefault(x => x.Id == songView.Id);
@@ -3436,7 +3444,7 @@ public partial class BaseViewModel : ObservableObject,  IDisposable
 
                         if (current % 10 == 0 || current == totalCount)
                         {
-                            
+
                             _stateService.SetCurrentLogMsg(
                             $"Caching covers: [{current}/{totalCount}] - {songView.Title}", DimmerLogLevel.Info
                         );
@@ -3476,7 +3484,7 @@ public partial class BaseViewModel : ObservableObject,  IDisposable
         CurrentPlayingSongView.IsCurrentPlayingHighlight = true;
         _logger.LogInformation("AudioService confirmed: Playback resumed for '{Title}'", args.AudioServiceCurrentPlayingSongView.Title);
         CurrentPlayingSongView = await BaseAppFlow.UpdateDatabaseWithPlayEvent(
-             
+
              args.AudioServiceCurrentPlayingSongView,
              StatesMapper.Map(DimmerPlaybackState.Resumed),
              CurrentTrackPositionSeconds);
@@ -3494,15 +3502,15 @@ public partial class BaseViewModel : ObservableObject,  IDisposable
 
         CurrentPlayingSongView.IsCurrentPlayingHighlight = false;
 
-        var dbOutputSong=  await BaseAppFlow.UpdateDatabaseWithPlayEvent(
-            
+        var dbOutputSong = await BaseAppFlow.UpdateDatabaseWithPlayEvent(
+
             CurrentPlayingSongView,
             StatesMapper.Map(DimmerPlaybackState.PlayCompleted),
             CurrentTrackDurationSeconds);
         if (dbOutputSong != null)
         {
             // 2. MAGIC: Replace the old song in the main list with the updated one!
-            SearchResultsHolder.Edit(x=>
+            SearchResultsHolder.Edit(x =>
             {
                 var ind = x.IndexOf(CurrentPlayingSongView);
                 if (ind != -1)
@@ -3608,7 +3616,7 @@ public partial class BaseViewModel : ObservableObject,  IDisposable
                 _logger.LogInformation("Removed {Count} duplicate play events from the database.", eventsToRemove.Count);
             });
 
-        
+
     }
 
 
@@ -3622,7 +3630,7 @@ public partial class BaseViewModel : ObservableObject,  IDisposable
             if (CurrentPlayingSongView.TitleDurationKey is null) return;
             _logger.LogInformation("AudioService confirmed: Seek completed to {Position}s.", newPosition);
             CurrentPlayingSongView = await BaseAppFlow.UpdateDatabaseWithPlayEvent(
-                
+
                 CurrentPlayingSongView,
                 StatesMapper.Map(DimmerPlaybackState.Seeked),
                 newPosition);
@@ -3651,8 +3659,8 @@ public partial class BaseViewModel : ObservableObject,  IDisposable
                 ? (positionSeconds / CurrentTrackDurationSeconds)
                 : 0) *
             100;
-        CurrentTrackPositionOverOne = 1/(CurrentTrackPositionPercentage * 100);
-       CurrentTrackPositionSecondsTxt = string.Format("{0:mm\\:ss}", TimeSpan.FromSeconds(CurrentTrackPositionSeconds));
+        CurrentTrackPositionOverOne = 1 / (CurrentTrackPositionPercentage * 100);
+        CurrentTrackPositionSecondsTxt = string.Format("{0:mm\\:ss}", TimeSpan.FromSeconds(CurrentTrackPositionSeconds));
         IsProgrammaticSeek = false;
     }
 
@@ -3676,7 +3684,7 @@ public partial class BaseViewModel : ObservableObject,  IDisposable
 
         _logger.LogInformation("AudioService confirmed: Playback started for '{Title}'", args.AudioServiceCurrentPlayingSongView.Title);
         await BaseAppFlow.UpdateDatabaseWithPlayEvent(
-            
+
             args.AudioServiceCurrentPlayingSongView,
             StatesMapper.Map(DimmerPlaybackState.Playing),
             0);
@@ -3748,7 +3756,7 @@ public partial class BaseViewModel : ObservableObject,  IDisposable
         RxSchedulers.Background.ScheduleTo(async () =>
         {
             var col = await ImageFilterUtils.GetDominantMauiColorAsync(newValue.CoverImagePath);
-            
+
             RxSchedulers.UI.ScheduleTo(() => CurrentPlaySongDominantColor = col);
 
             var SKCurrentPlaySongContrastingTextColor = ImageFilterUtils.GetContrastingTextColor(newValue.CoverImagePath);
@@ -3773,14 +3781,14 @@ public partial class BaseViewModel : ObservableObject,  IDisposable
         if (oldValue is not null && oldValue.TitleDurationKey is null || newValue.TitleDurationKey is null)
             return;
         OldSongValue = oldValue;
-        
+
     }
     [ObservableProperty]
     public partial bool IsShowScanLoadingActivityIndicator { get; set; }
     private void OnFolderScanCompleted(PlaybackStateInfo stateInfo)
     {
         //ReloadFolderPaths();
-        _stateService.SetCurrentLogMsg("Folder scan completed. Refreshing UI.", Data.Models.DimmerLogLevel.Info );
+        _stateService.SetCurrentLogMsg("Folder scan completed. Refreshing UI.", Data.Models.DimmerLogLevel.Info);
         _logger.LogInformation("Folder scan completed. Refreshing UI.");
 
         IsAppScanning = false;
@@ -3893,8 +3901,8 @@ public partial class BaseViewModel : ObservableObject,  IDisposable
 
 
             }).ToList();
-        var allDimmsForSong = scrobblesInPeriod.AsEnumerable().Select(x=> x.ToDimmerPlayEventView());
-        _reportGenerator = new ListeningReportGenerator(allSongs, allDimmsForSong, _logger,  RealmFactory);
+        var allDimmsForSong = scrobblesInPeriod.AsEnumerable().Select(x => x.ToDimmerPlayEventView());
+        _reportGenerator = new ListeningReportGenerator(allSongs, allDimmsForSong, _logger, RealmFactory);
         if (!await _reportGenerator.GenerateReportAsync(StatsReportStartDate, StatsReportEndDate))
             return;
 
@@ -3961,7 +3969,7 @@ public partial class BaseViewModel : ObservableObject,  IDisposable
         }
 
         var CurrentSongIndex = _playbackQueue.IndexOf(CurrentPlayingSongView);
-        PlaybackQueueSource.InsertRange(songs, CurrentSongIndex+1);
+        PlaybackQueueSource.InsertRange(songs, CurrentSongIndex + 1);
     }
 
     [RelayCommand]
@@ -4182,14 +4190,14 @@ public partial class BaseViewModel : ObservableObject,  IDisposable
                 return false;
             }
 
-        // B. Validate the song file path.
-        if (string.IsNullOrEmpty(songToPlay.FilePath) || 
-                !TaggingUtils.FileExists(songToPlay.FilePath))
-        {
-            _logger.LogError("Song file not found for '{Title}'.", songToPlay.Title);
-            await ValidateSongAsync(songToPlay);
-            return false; // Playback failed
-        }
+            // B. Validate the song file path.
+            if (string.IsNullOrEmpty(songToPlay.FilePath) ||
+                    !TaggingUtils.FileExists(songToPlay.FilePath))
+            {
+                _logger.LogError("Song file not found for '{Title}'.", songToPlay.Title);
+                await ValidateSongAsync(songToPlay);
+                return false; // Playback failed
+            }
 
             // C. Stop any currently playing audio.
             if (_audioService.IsPlaying)
@@ -4207,7 +4215,7 @@ public partial class BaseViewModel : ObservableObject,  IDisposable
             // E. Initialize the audio service with the new track.
             await _audioService.InitializeAsync(songToPlay, startPosition);
 
-          
+
             nextIndexToAddIn = _currentPlayinSongIndexInPlaybackQueue + 1;
             return true; // Playback started successfully
         }
@@ -4412,7 +4420,7 @@ public partial class BaseViewModel : ObservableObject,  IDisposable
         // Update context and clear history for the new session
         CurrentPlaybackQuery = contextQuery;
         SavePlaybackContext(CurrentPlaybackQuery);
-      
+
 
         // Now, attempt to play the first song in the newly created queue.
         // We can safely read from the public _playbackQueue now, as it has been updated by the source.
@@ -4439,7 +4447,7 @@ public partial class BaseViewModel : ObservableObject,  IDisposable
         // If playback fails (e.g., file deleted), automatically skip to the next track.
         if (!await PlayInternalAsync(songToPlay))
         {
-            
+
 
             await NextTrackAsync();
         }
@@ -4477,10 +4485,10 @@ public partial class BaseViewModel : ObservableObject,  IDisposable
     /// Jumps to a song that is already in the Now Playing queue. This does NOT create a new queue; it just changes the
     /// current track index.
     /// </summary>
-    
-    public async Task JumpToSongInQueueAsync(SongModelView? songToPlay=null, int songIndex=-1)
+
+    public async Task JumpToSongInQueueAsync(SongModelView? songToPlay = null, int songIndex = -1)
     {
-        if (songToPlay == null && songIndex!=-1)
+        if (songToPlay == null && songIndex != -1)
             return;
 
         int index = songIndex != -1 ? songIndex : PlaybackQueue.IndexOf(songToPlay!);
@@ -4558,36 +4566,36 @@ public partial class BaseViewModel : ObservableObject,  IDisposable
                 await _audioService.InitializeAsync(CurrentPlayingSongView, CurrentTrackPositionSeconds);
                 return;
             }
-           await _audioService.PlayAsync(CurrentTrackPositionSeconds);
+            await _audioService.PlayAsync(CurrentTrackPositionSeconds);
         }
     }
 
 
 
     [RelayCommand]
-    public async Task NextTrackAsync(bool IsSkipYes=true)
+    public async Task NextTrackAsync(bool IsSkipYes = true)
     {
         if (
             CurrentPlayingSongView != null && (CurrentTrackPositionPercentage < 90 || IsSkipYes))
         {
             await BaseAppFlow.UpdateDatabaseWithPlayEvent(
-                
+
                 CurrentPlayingSongView,
                 StatesMapper.Map(DimmerPlaybackState.Skipped),
                 CurrentTrackPositionSeconds);
-           
+
 
         }
         else if (CurrentPlayingSongView?.TitleDurationKey != null && (CurrentTrackPositionPercentage >= 90 || !IsSkipYes))
         {
             await BaseAppFlow.UpdateDatabaseWithPlayEvent(
-                
+
                 CurrentPlayingSongView,
                 StatesMapper.Map(DimmerPlaybackState.PlayCompleted));
             ScrobbleNextSongToLastFM = true;
-           
-                _stateService.SetCurrentLogMsg("Ended automatically", Data.Models.DimmerLogLevel.Info);
-         
+
+            _stateService.SetCurrentLogMsg("Ended automatically", Data.Models.DimmerLogLevel.Info);
+
         }
 
 
@@ -4616,7 +4624,7 @@ public partial class BaseViewModel : ObservableObject,  IDisposable
         var NextSongIndex = GetNextIndexInQueue(1);
         var nextSongInQueue = _playbackQueue[NextSongIndex];
         //await _audioService.SendNextSong(nextSongInQueue);
-        
+
     }
 
     [RelayCommand]
@@ -4637,7 +4645,7 @@ public partial class BaseViewModel : ObservableObject,  IDisposable
     public partial bool ScrobbleNextSongToLastFM { get; set; }
 
     [RelayCommand]
-    public async Task PreviousTrackAsync(bool SkipToPreviousDirectly=false)
+    public async Task PreviousTrackAsync(bool SkipToPreviousDirectly = false)
     {
         if (_audioService.CurrentPosition > 15 && !SkipToPreviousDirectly)
         {
@@ -4652,12 +4660,12 @@ public partial class BaseViewModel : ObservableObject,  IDisposable
         if (IsDimmerPlaying && CurrentPlayingSongView != null)
         {
             await BaseAppFlow.UpdateDatabaseWithPlayEvent(
-                  
+
                   CurrentPlayingSongView,
                   StatesMapper.Map(DimmerPlaybackState.Skipped),
                   CurrentTrackPositionSeconds);
         }
-        if (IsDimmerPlaying && SongToScrobble != null )
+        if (IsDimmerPlaying && SongToScrobble != null)
         {
             ScrobblePreviousSongToLastFM = true;
         }
@@ -5010,7 +5018,7 @@ public partial class BaseViewModel : ObservableObject,  IDisposable
                 break;
             }
         }
-        
+
         if (existingIndex != -1 && _playbackQueue.Count > 0)
         {
             // Song is already in queue, jump to it instead of adding again
@@ -5030,7 +5038,7 @@ public partial class BaseViewModel : ObservableObject,  IDisposable
         // Insert after current song
         SetAsNextToPlayInQueue(songToPlay);
         _logger.LogInformation("Added '{Title}' to play next", songToPlay.Title);
-        
+
         // Show feedback to user (this will be handled by UI layer through events or properties)
         OnSongAddedToQueue?.Invoke(this, $"Added {songToPlay.Title} to play next");
     }
@@ -5043,7 +5051,7 @@ public partial class BaseViewModel : ObservableObject,  IDisposable
     {
         // Build context if not provided
         var contextSongs = context?.ToList() ?? new List<SongModelView> { songToPlay };
-        
+
         // Stop current playback
         if (_audioService.IsPlaying)
         {
@@ -5061,7 +5069,7 @@ public partial class BaseViewModel : ObservableObject,  IDisposable
 
         // Clear and rebuild queue
         await StartNewPlaybackQueue(contextSongs, startIndex, CurrentTqlQuery);
-        
+
         _logger.LogInformation("Playing '{Title}' now, queue cleared and rebuilt", songToPlay.Title);
         OnSongPlayingNow?.Invoke(this, $"Playing {songToPlay.Title}");
     }
@@ -5107,8 +5115,8 @@ public partial class BaseViewModel : ObservableObject,  IDisposable
 
     private void OnFolderScanStarted(PlaybackStateInfo info)
     {
-        _stateService.SetCurrentLogMsg("Folder scan Started" , DimmerLogLevel.Success);
-        
+        _stateService.SetCurrentLogMsg("Folder scan Started", DimmerLogLevel.Success);
+
 
         IsAppScanning = true;
     }
@@ -5148,7 +5156,7 @@ public partial class BaseViewModel : ObservableObject,  IDisposable
     public async Task SeekTrackPositionAsync(double positionSeconds)
     {
         _logger.LogDebug("SeekTrackPositionAsync called by UI to: {PositionSeconds}s", positionSeconds);
-        
+
         await _audioService.SeekAsync(positionSeconds);
     }
 
@@ -5158,7 +5166,7 @@ public partial class BaseViewModel : ObservableObject,  IDisposable
         AudioService.SetPitchAndSpeed(0f, 1.0f);
         AudioService.EnableReverb(false);
 
-       
+
     }
 
     [RelayCommand]
@@ -5193,7 +5201,7 @@ public partial class BaseViewModel : ObservableObject,  IDisposable
         if (CurrentTrackDurationSeconds > 0)
         {
             double targetSeconds = percentage * CurrentTrackDurationSeconds;
-          await  SeekTrackPositionAsync(targetSeconds);
+            await SeekTrackPositionAsync(targetSeconds);
         }
     }
 
@@ -5212,14 +5220,14 @@ public partial class BaseViewModel : ObservableObject,  IDisposable
     public void DecreaseVolumeLevel() { SetVolumeLevel(DeviceVolumeLevel - 0.05); }
 
 
-    public void SetSelectedArtist(ArtistModelView? artist,bool IncludeSongsInAlbum=false)
+    public void SetSelectedArtist(ArtistModelView? artist, bool IncludeSongsInAlbum = false)
     {
-        if(artist is null)
+        if (artist is null)
         {
             return;
         };
         SelectedArtist = artist;
-        if(artist.SongsByArtist is null || artist.SongsByArtist?.Count<1)
+        if (artist.SongsByArtist is null || artist.SongsByArtist?.Count < 1)
             SelectedArtist.RefreshAlbumAndSongsFromDB(RealmFactory, IncludeSongsInAlbum: IncludeSongsInAlbum);
     }
     public async Task<bool> SelectedArtistAndNavtoPage(SongModelView? song)
@@ -5272,7 +5280,7 @@ public partial class BaseViewModel : ObservableObject,  IDisposable
     {
 
         var playlistsFromDb = _playlistRepo.GetById(playlist.Id);
-        
+
         SelectedPlaylist = playlistsFromDb?.ToPlaylistModelView();
         var realm = RealmFactory.GetRealmInstance();
         foreach (var songId in SelectedPlaylist.SongsIdsInPlaylist)
@@ -5312,7 +5320,7 @@ public partial class BaseViewModel : ObservableObject,  IDisposable
 
             songInDb.UserNotes.Add(new UserNoteModel() { UserMessageText = newDescription, });
         }
-        
+
 
     }
 
@@ -5349,9 +5357,9 @@ public partial class BaseViewModel : ObservableObject,  IDisposable
 
         _logger.LogInformation("User requested to add music folder.");
 
-       
-            await _folderMgtService.ReScanFolder(folderPath);
-        
+
+        await _folderMgtService.ReScanFolder(folderPath);
+
         _stateService.SetCurrentState(new PlaybackStateInfo(DimmerUtilityEnum.FolderReScanned, folderPath, null, null));
     }
 
@@ -5514,7 +5522,7 @@ public partial class BaseViewModel : ObservableObject,  IDisposable
         AllAlbumsInDb = new ObservableCollection<AlbumModelView>();
         foreach (var alb in allAlbs)
         {
-            
+
             AllAlbumsInDb.Add(alb.ToAlbumModelView());
         }
         _logger.LogInformation("Loaded {AlbumCount} albums from the database.", AllAlbumsInDb.Count);
@@ -5537,7 +5545,7 @@ public partial class BaseViewModel : ObservableObject,  IDisposable
     public partial ObservableCollection<DimmerStats>? SongWeekdayVsWeekend { get; set; }
 
 
-  
+
     [RelayCommand]
     public async Task LoadStatsForSpecificSong(SongModelView? song)
     {
@@ -5554,7 +5562,7 @@ public partial class BaseViewModel : ObservableObject,  IDisposable
         var allSongs = realm.All<SongModel>().ToList();
         var allDimmsForSong = scrobblesInPeriod?.AsEnumerable().Select(x => x.ToDimmerPlayEventView());
         _reportGenerator = new ListeningReportGenerator(allSongs, allDimmsForSong, _logger, RealmFactory);
-        
+
     }
 
 
@@ -5573,9 +5581,9 @@ public partial class BaseViewModel : ObservableObject,  IDisposable
         {
             // Define the period for a weekly report ending today
             StatsReportEndDate = DateTimeOffset.UtcNow.Date.AddDays(1); // To include all of today
-             StatsReportStartDate = StatsReportEndDate.AddDays(-7);
+            StatsReportStartDate = StatsReportEndDate.AddDays(-7);
 
-            
+
             var reportData = await _reportGenerator.GenerateReportAsync(StatsReportStartDate, StatsReportEndDate);
             if (reportData)
             {
@@ -5750,7 +5758,7 @@ public partial class BaseViewModel : ObservableObject,  IDisposable
         SongListeningStreak = null;
     }
 
- 
+
     [RelayCommand]
     public async Task UpdateFolderPath(string? path)
     {
@@ -5765,7 +5773,7 @@ public partial class BaseViewModel : ObservableObject,  IDisposable
             FolderPaths[index] = path;
         }
 
-       await _folderMgtService.UpdateFolderInWatchListAsync(path);
+        await _folderMgtService.UpdateFolderInWatchListAsync(path);
 
     }
 
@@ -5786,7 +5794,7 @@ public partial class BaseViewModel : ObservableObject,  IDisposable
     [RelayCommand]
     public void RateSong(int newRating)
     {
-        
+
 
     }
 
@@ -5796,7 +5804,7 @@ public partial class BaseViewModel : ObservableObject,  IDisposable
         artist.IsFavorite = !artist.IsFavorite;
         BaseAppFlow.UpsertArtist(artist.ToArtistModel()!);
     }
-    
+
 
     [RelayCommand]
     public void ToggleAlbumAsFavorite(AlbumModelView album)
@@ -5931,8 +5939,8 @@ public partial class BaseViewModel : ObservableObject,  IDisposable
                     var songIds = songsToAdd.Select(s => s.Id).Distinct();
                     newPlaylistModel.SongsIdsInPlaylist.AddRange(songIds);
 
-                    
-                   var pl= realm.Add(newPlaylistModel, true);
+
+                    var pl = realm.Add(newPlaylistModel, true);
 
                     foreach (var id in songIds)
                     {
@@ -5964,35 +5972,35 @@ public partial class BaseViewModel : ObservableObject,  IDisposable
         var songIdsToAdd = songsToAdd.Select(s => s.Id).ToHashSet();
 
         var _realm = RealmFactory.GetRealmInstance();
-       await _realm.WriteAsync( ()=>
-       {
+        await _realm.WriteAsync(() =>
+        {
 
-               foreach (var id in songIdsToAdd)
-               {
-                   var songInDb = _realm.Find<SongModel>(id);
-                   songInDb.PlaylistsHavingSong.Add(targetPlaylist);
-               }
-           
-       });
-       var pl= _playlistRepo.Update(
-            targetPlaylist.Id,
-            livePlaylist =>
+            foreach (var id in songIdsToAdd)
             {
-                int songsAddedCount = 0;
-                foreach (var songId in songIdsToAdd)
-                {
-                    if (!livePlaylist.SongsIdsInPlaylist.Contains(songId))
-                    {
-                        livePlaylist.SongsIdsInPlaylist.Add(songId);
-                        songsAddedCount++;
-                    }
+                var songInDb = _realm.Find<SongModel>(id);
+                songInDb.PlaylistsHavingSong.Add(targetPlaylist);
+            }
 
-                }
-                _logger.LogInformation(
-                    "Successfully added {Count} new songs to manual playlist '{PlaylistName}'.",
-                    songsAddedCount,
-                    playlistName);
-            });
+        });
+        var pl = _playlistRepo.Update(
+             targetPlaylist.Id,
+             livePlaylist =>
+             {
+                 int songsAddedCount = 0;
+                 foreach (var songId in songIdsToAdd)
+                 {
+                     if (!livePlaylist.SongsIdsInPlaylist.Contains(songId))
+                     {
+                         livePlaylist.SongsIdsInPlaylist.Add(songId);
+                         songsAddedCount++;
+                     }
+
+                 }
+                 _logger.LogInformation(
+                     "Successfully added {Count} new songs to manual playlist '{PlaylistName}'.",
+                     songsAddedCount,
+                     playlistName);
+             });
     }
 
     private bool _disposed = false;
@@ -6011,13 +6019,13 @@ public partial class BaseViewModel : ObservableObject,  IDisposable
             _backgroundCachingCts?.Cancel();
             _backgroundCachingCts?.Dispose();
             _backgroundCachingCts = null;
-            
+
 
             _playEventSource.Dispose();
 
             _subsMgr.Dispose();
             CompositeDisposables.Dispose();
-            
+
         }
 
         _disposed = true;
@@ -6057,7 +6065,7 @@ public partial class BaseViewModel : ObservableObject,  IDisposable
 
     public ReadOnlyObservableCollection<DimmerPlayEventView> PlayEventsByTimeChartData { get; private set; }
 
-   
+
     public ReadOnlyObservableCollection<DimmerPlayEventView> PlaysByDurationChartData { get; private set; }
 
 
@@ -6134,7 +6142,7 @@ public partial class BaseViewModel : ObservableObject,  IDisposable
     public partial string LyricsProgressText { get; set; }
 
 
-    
+
 
     public async Task LoadAllSongsLyricsFromOnlineAsync(CancellationTokenSource _lyricsCts)
     {
@@ -6166,10 +6174,10 @@ public partial class BaseViewModel : ObservableObject,  IDisposable
 
 
 
-public record QueryComponents(
-        Func<SongModelView, bool>? Predicate,
-        IComparer<SongModelView> Comparer,
-        LimiterClause? Limiter);
+    public record QueryComponents(
+            Func<SongModelView, bool>? Predicate,
+            IComparer<SongModelView> Comparer,
+            LimiterClause? Limiter);
 
 
     [ObservableProperty]
@@ -6211,7 +6219,7 @@ public record QueryComponents(
                 if (CurrentPageEnum == CurrentPage.SingleSongPage)
                 {
                     _stateService.SetCurrentLogMsg(
-                         $"No duplicates found for '{song.Title}'.",DimmerLogLevel.Info);
+                         $"No duplicates found for '{song.Title}'.", DimmerLogLevel.Info);
                 }
                 return;
             }
@@ -6242,14 +6250,14 @@ public record QueryComponents(
 
     public void SaveUpdatedActionForDuplicate(DuplicateItemViewModel dItemVM)
     {
-        _duplicateSource.Edit(innerList  =>
+        _duplicateSource.Edit(innerList =>
         {
-            var dupSetVM= _duplicateSource.Items.FirstOrDefault(x=>x.Items.Contains(dItemVM));
-            var ind = dupSetVM?.Items.FirstOrDefault(item=>item.Id==dItemVM.Id);
-            
-                dupSetVM?.Items?.Replace(ind, dItemVM);
+            var dupSetVM = _duplicateSource.Items.FirstOrDefault(x => x.Items.Contains(dItemVM));
+            var ind = dupSetVM?.Items.FirstOrDefault(item => item.Id == dItemVM.Id);
+
+            dupSetVM?.Items?.Replace(ind, dItemVM);
             innerList?.Replace(dupSetVM, dupSetVM);
-                
+
         });
     }
 
@@ -6289,15 +6297,15 @@ public record QueryComponents(
             // 2. Call the new flexible service method
             DuplicateSearchResult? result = await Task.Run(() => _duplicateFinderService.FindDuplicates(criteria, progress));
             //DuplicateSearchResult? result = _duplicateFinderService.FindDuplicates(criteria, progress);
-            if(result.DuplicateSets.Count>0)
+            if (result.DuplicateSets.Count > 0)
             {
                 IsDuplicateFound = true;
-            
-            _duplicateSource.Edit(innerList =>
-            {
-                innerList.Clear();
-                innerList.AddRange(result.DuplicateSets);
-            });
+
+                _duplicateSource.Edit(innerList =>
+                {
+                    innerList.Clear();
+                    innerList.AddRange(result.DuplicateSets);
+                });
             }
             else
             {
@@ -6320,7 +6328,7 @@ public record QueryComponents(
             // Optionally, display an error message to the user
             await Shell.Current.DisplayAlertAsync("Error", "An unexpected error occurred while searching for duplicates.", "OK");
         }
-       
+
 
 
     }
@@ -6397,7 +6405,7 @@ public record QueryComponents(
         {
             // --- MODIFIED: Query fresh data directly from the repository ---
             var allSongsFromDb = await songRepo.GetAllAsync();
-            ValidationResult= await Task.Run(
+            ValidationResult = await Task.Run(
                 () => _duplicateFinderService.ValidateMultipleFilesPresenceAsync(
                     allSongsFromDb.AsEnumerable().Select(x => x.ToSongModelView()!)!));
 
@@ -6459,7 +6467,7 @@ public record QueryComponents(
                 return;
             }
             _logger.LogInformation("Found {Count} songs in the library to reconcile.", allSongs.Count);
-            var songItems = allSongs.AsEnumerable().Select(x=>x.ToSongModelView());
+            var songItems = allSongs.AsEnumerable().Select(x => x.ToSongModelView());
             var result = await Task.Run(() => _duplicateFinderService.ReconcileLibraryAsync(songItems));
 
             if (result.MigratedCount == 0 && result.UnresolvedCount == 0)
@@ -6529,7 +6537,7 @@ public record QueryComponents(
             await songRepo.DeleteAsync(song.Id); // Assuming your repo has a DeleteAsync(id)
 
             SearchResultsHolder.Remove(song);
-         
+
             _searchQuerySubject.OnNext(CurrentTqlQuery);
         }
         catch (Exception ex)
@@ -6571,7 +6579,7 @@ public record QueryComponents(
 
 
     [RelayCommand]
-    public async Task SearchLyricsAndLoadLyricsIfFoundAsync(bool LoadIfFound=true)
+    public async Task SearchLyricsAndLoadLyricsIfFoundAsync(bool LoadIfFound = true)
     {
         if (SelectedSong == null)
             return;
@@ -6589,7 +6597,7 @@ public record QueryComponents(
                 LyricsArtistNameSearch,
                 LyricsAlbumNameSearch,
                 cts.Token);
-            if(results == null)
+            if (results == null)
             {
                 IsLyricsSearchBusy = false;
                 IsLyricsFound = false;
@@ -6602,10 +6610,10 @@ public record QueryComponents(
             IsLyricsFound = true;
             foreach (var result in results)
             {
-                
+
                 LyricsSearchResults.Add(result);
             }
-            
+
             _logger.LogInformation(
                 "Successfully fetched {Count} lyrics search results for '{Query}'",
                 LyricsSearchResults.Count,
@@ -6653,7 +6661,7 @@ public record QueryComponents(
             return string.Empty;
 
         // 1. Process locally (don't set class properties)
-        if(string.IsNullOrEmpty(LyricsTrackNameSearch))
+        if (string.IsNullOrEmpty(LyricsTrackNameSearch))
         {
             LyricsTrackNameSearch = CleanSongTitle(SelectedSong.Title ?? string.Empty);
         }
@@ -6673,7 +6681,7 @@ public record QueryComponents(
 
         if (!string.IsNullOrWhiteSpace(LyricsTrackNameSearch)) searchParts.Add(LyricsTrackNameSearch);
         if (!string.IsNullOrWhiteSpace(LyricsArtistNameSearch)) searchParts.Add(LyricsArtistNameSearch);
-      
+
         return string.Join(" ", searchParts).Trim();
     }
     public void CleanLyricsSearchProps()
@@ -6682,7 +6690,7 @@ public record QueryComponents(
         LyricsArtistNameSearch = string.Empty;
         LyricsAlbumNameSearch = string.Empty;
     }
- 
+
     public void AutoFillSearchFields()
     {
         IsLyricsFound = false;
@@ -6780,7 +6788,7 @@ public record QueryComponents(
 
             OnPropertyChanged(nameof(SelectedSong));
             LyricsSearchResults.Clear();
-            
+
         }
         catch (Exception ex)
         {
@@ -6811,7 +6819,7 @@ public record QueryComponents(
 
 
         var emptyLyricsInfo = new LyricsInfo();
-        await _lyricsMetadataService.SaveLyricsForSongAsync(SelectedSong.Id,false, string.Empty, string.Empty);
+        await _lyricsMetadataService.SaveLyricsForSongAsync(SelectedSong.Id, false, string.Empty, string.Empty);
 
 
         SelectedSong.SyncLyrics = string.Empty;
@@ -6929,13 +6937,13 @@ public record QueryComponents(
                 if (artView is not null)
                 {
                     var art = realm.Find<ArtistModel>(artView.Id);
-                    
+
                     if (!songInDb.Album.Artists.Any(a => a.Id == artView.Id))
                         songInDb.Album.Artists.Add(art);
-                    
+
                 }
             }
-            songInDb.Album = realm.All<AlbumModel>().FirstOrDefault(x=>x.Name==src.AlbumName)!;
+            songInDb.Album = realm.All<AlbumModel>().FirstOrDefault(x => x.Name == src.AlbumName)!;
 
 
         });
@@ -6945,13 +6953,13 @@ public record QueryComponents(
 
     public void SetSelectedAlbum(AlbumModelView? album)
     {
-        if(album is not null)
+        if (album is not null)
         {
             album.RefreshArtistsAndSongsFromDB(RealmFactory);
             SelectedAlbum = album;
 
         }
-        else if(SelectedSong is not null && SelectedSong.Album is not null)
+        else if (SelectedSong is not null && SelectedSong.Album is not null)
         {
 
             SelectedSong.Album.RefreshArtistsAndSongsFromDB(RealmFactory);
@@ -6966,7 +6974,7 @@ public record QueryComponents(
     {
         if (!IsLyricEditorActive || LyricsInEditor == null) return;
 
-        
+
         int previousIndex = _currentLineIndexToTimestamp - 1;
 
         if (previousIndex < 0 || previousIndex >= LyricsInEditor.Count)
@@ -7235,8 +7243,8 @@ public record QueryComponents(
     }
     [ObservableProperty]
     public partial int SingleSongPageTabIndex { get; set; }
-   
-    
+
+
     [RelayCommand]
     public async Task ContributeToLrcLib()
     {
@@ -7249,7 +7257,7 @@ public record QueryComponents(
             if (!ress) return;
 
             SingleSongPageTabIndex = 1;
-            
+
             ListOfPlainLyricsFromLrcLib = await _lyricsMetadataService.GetAllPlainLyricsOnlineAsync(SelectedSong, cts.Token);
             if (ListOfPlainLyricsFromLrcLib is not null)
             {
@@ -7263,7 +7271,7 @@ public record QueryComponents(
                     }
                 }
             }
-            
+
             return;
         }
         var syncedLyrics = SelectedSong.SyncLyrics;
@@ -7516,14 +7524,14 @@ public record QueryComponents(
 
     public async Task AssignSongToAlbumAsync((SongModelView? Song, string Name) context)
     {
-        if (context.Song == null || context.Name== null)
+        if (context.Song == null || context.Name == null)
             return;
         _logger.LogInformation(
             "Assigning song '{SongTitle}' to album '{AlbumName}'",
             context.Song.Title,
             context.Name);
         await _musicDataService.UpdateSongAlbum(
-            context.Song.Id,context.Name,
+            context.Song.Id, context.Name,
             context.Song.OtherArtistsName);
 
     }
@@ -7537,16 +7545,16 @@ public record QueryComponents(
             string.Join(", ", artistNames),
             songId);
         await _musicDataService.UpdateSongArtists(songId, artistNames);
-        if(songId == SelectedSong?.Id)
+        if (songId == SelectedSong?.Id)
         {
             // Refresh selected song
             SelectedSong = songRepo.GetById(songId).ToSongModelView();
-        }else
-        if (songId == CurrentPlayingSongView.Id)
-        {
-            // Refresh selected song
-            CurrentPlayingSongView = songRepo.GetById(songId).ToSongModelView();
-        }
+        } else
+            if (songId == CurrentPlayingSongView.Id)
+            {
+                // Refresh selected song
+                CurrentPlayingSongView = songRepo.GetById(songId).ToSongModelView();
+            }
         var updatedSong = songRepo.GetById(songId).ToSongModelView();
         return updatedSong;
     }
@@ -7981,8 +7989,8 @@ public record QueryComponents(
 
         IsCreatingSegment = false;
     }
- 
-   
+
+
 
 
 
@@ -7994,12 +8002,18 @@ public record QueryComponents(
     {
         if (songsToDelete == null || !songsToDelete.Any())
             return;
-
-
-
-
-
         await PerformFileOperationAsync(songsToDelete, string.Empty, FileOperation.Delete);
+    }
+
+    /// <summary>
+    /// Deletes the source files and database entries for a selected song after user confirmation.
+    /// </summary>
+    [RelayCommand]
+    public async Task DeleteSongAsync(SongModelView songToDelete)
+    {
+        if (songToDelete == null )
+            return;
+        await PerformFileOperationAsync(new List<SongModelView>() { songToDelete }, string.Empty, FileOperation.Delete);
     }
 
     /// <summary>
@@ -8049,8 +8063,13 @@ public record QueryComponents(
                     songInDb.IsHidden = true;
                 }
             });
+        //SearchResultsHolder.Edit(Updater =>
+        //{
+        //    updater.
+        //    updater.AddRange(PlaybackQueue);
+        //});
 
-
+        await Shell.Current.DisplayAlertAsync("Success", $"{songToBlacklist.Title} by {songToBlacklist.ArtistName} Blacklisted","Okay",FlowDirection.LeftToRight);
         _logger.LogInformation("Blacklisted song '{Title}'. It will be hidden from view.", songToBlacklist.Title);
     }
 
@@ -8285,14 +8304,14 @@ public record QueryComponents(
         // Now, seek to the correct position
         if (startPositionSeconds > 0 && startPositionSeconds < transferredSong.DurationInSeconds)
         {
-           await _audioService.SeekAsync(startPositionSeconds);
+            await _audioService.SeekAsync(startPositionSeconds);
         }
     }
 
     [ObservableProperty]
     public partial bool IsDarkModeOn { get; set; }
 
-   
+
 
     [ObservableProperty]
     public partial bool KeepScreenOnDuringLyrics { get; set; } = true;
@@ -8465,7 +8484,7 @@ public record QueryComponents(
         {
             return;
         }
-        
+
 
         var realm = RealmFactory.GetRealmInstance();
         await realm.WriteAsync(
@@ -8492,7 +8511,7 @@ public record QueryComponents(
         {
             return;
         }
-        
+
 
         var realm = RealmFactory.GetRealmInstance();
         await realm.WriteAsync(
@@ -8666,18 +8685,18 @@ public record QueryComponents(
             HasMissingTracks = true;
         }
     }
-    
+
     [RelayCommand]
     public void LoadAlbumDetails(SongModelView song)
     {
-        
-        if(song.Album is null)
+
+        if (song.Album is null)
         {
             var albumInDB = RealmFactory.GetRealmInstance()
                  .All<AlbumModel>().FirstOrDefaultNullSafe(x => x.Name == song.AlbumName)
                  .ToAlbumModelView();
             song.Album = albumInDB;
-            
+
             OnPropertyChanged(nameof(song));
         }
     }
@@ -8760,14 +8779,14 @@ public record QueryComponents(
         }
     }
 
-    
+
 
 
     public async Task OpenSongInOnlineSearch(string? service, string songTitle, string songArtist)
     {
 
         service ??= "google";
-       
+
         string query = $"{songTitle} {songArtist}";
         string url = service.ToLower() switch
         {
@@ -8800,7 +8819,7 @@ public record QueryComponents(
         string url = service.ToLower() switch
         {
             "google" => $"https://www.google.com/search?q={Uri.EscapeDataString(query)} lyrics",
-          
+
         };
         await Launcher.Default.OpenAsync(new Uri(url));
     }
@@ -8843,7 +8862,7 @@ public record QueryComponents(
         {
 
             var AllAlbums = realm.All<AlbumModel>();
-            
+
             foreach (var album in AllAlbums)
             {
                 var lastFMAlbum = await lastfmService.GetAlbumInfoAsync(album.Artists.First().Name, album.Name);
@@ -8851,7 +8870,7 @@ public record QueryComponents(
                 {
                     album.Url = lastFMAlbum.Url;
                     album.ImagePath = lastFMAlbum.Images.FirstOrDefault(x => x.Size == "mega")?.Url;
-                
+
                 }
             }
             var AllArtists = RealmFactory.GetRealmInstance().All<ArtistModel>()
@@ -8886,26 +8905,26 @@ public record QueryComponents(
         if (song is null)
             return;
 
-           string?  WelDoneMessage = AppUtils.GetWellFormattedSharingTextHavingSongStats(song);
-            await  Clipboard.Default.SetTextAsync(WelDoneMessage);
-            
-            //await Share.Default.RequestAsync(new ShareTextRequest
-            //{
-            //    Title = $"Share {song.Title} by {song.ArtistName}",
-            //    Text = WelDoneMessage,
+        string? WelDoneMessage = AppUtils.GetWellFormattedSharingTextHavingSongStats(song);
+        await Clipboard.Default.SetTextAsync(WelDoneMessage);
 
-            //});
+        //await Share.Default.RequestAsync(new ShareTextRequest
+        //{
+        //    Title = $"Share {song.Title} by {song.ArtistName}",
+        //    Text = WelDoneMessage,
 
-            await Share.Default
-                .RequestAsync(
-                    new ShareFileRequest
-                    {
-                        Title = WelDoneMessage,
-                        File = new ShareFile(song.FilePath),
-                    });
-           
-        
-        }
+        //});
+
+        await Share.Default
+            .RequestAsync(
+                new ShareFileRequest
+                {
+                    Title = WelDoneMessage,
+                    File = new ShareFile(song.FilePath),
+                });
+
+
+    }
 
     [RelayCommand]
     public void LoadSongsWithUserNotes()
@@ -9000,7 +9019,7 @@ public record QueryComponents(
                 break;
         }
     }
-    
+
     [RelayCommand]
     public void CopyAllSongsInNowPlayingQueueToMainSearchResult()
     {
@@ -9018,7 +9037,7 @@ public record QueryComponents(
     }
     public async Task RevertBackToNowPlayingSongsAsync()
     {
-        if(tempListOfSongs is null)
+        if (tempListOfSongs is null)
         {
             await Shell.Current.DisplayAlertAsync("List Empty", "The Temp list is null", "Ok");
             return;
@@ -9038,7 +9057,7 @@ public record QueryComponents(
 
         var lastSavedPlaySession = realm.All<PlaylistModel>().LastOrDefault();
         if (lastSavedPlaySession is null) return null;
-        
+
         return lastSavedPlaySession.ToPlaylistModelView();
     }
 
@@ -9047,8 +9066,8 @@ public record QueryComponents(
     {
         CancellationTokenSource cts = new();
 
-        
-        SelectedSong.SyncLyricsCol =  await _lyricsMgtFlow.GetLyrics(concernedSong,cts.Token);
+
+        SelectedSong.SyncLyricsCol = await _lyricsMgtFlow.GetLyrics(concernedSong, cts.Token);
     }
 
     [ObservableProperty]
@@ -9066,34 +9085,34 @@ public record QueryComponents(
         // _searchQuerySubject.OnNext(GeneratedTqlQuery);
     }
     // In your ViewModel:
-[RelayCommand]
-public void ToggleRuleLogic(VisualFilterRule rule)
-{
-    if (rule == null) return;
-    
-    // Cycle 0 -> 1 -> 2 -> 0 (Include -> Add -> Exclude)
-    rule.LogicState = (rule.LogicState + 1) % 3;
+    [RelayCommand]
+    public void ToggleRuleLogic(VisualFilterRule rule)
+    {
+        if (rule == null) return;
+
+        // Cycle 0 -> 1 -> 2 -> 0 (Include -> Add -> Exclude)
+        rule.LogicState = (rule.LogicState + 1) % 3;
 
 
 
-    UpdateGeneratedTql();
-}
+        UpdateGeneratedTql();
+    }
 
-[RelayCommand]
-public void RemoveRule(VisualFilterRule rule)
-{
-    ActiveFilterRules.Remove(rule);
-    UpdateGeneratedTql();
-}
+    [RelayCommand]
+    public void RemoveRule(VisualFilterRule rule)
+    {
+        ActiveFilterRules.Remove(rule);
+        UpdateGeneratedTql();
+    }
 
-   
+
     HashSet<ObjectId> hashSetOfCurrentSongsIdInOrder;
     public void SwapMainSongsToArtistSongs(ArtistModelView artist)
     {
         hashSetOfCurrentSongsIdInOrder = SearchResults.Select(x => x.Id).ToHashSet();
         if (artist.SongsByArtist is null) return;
         SearchResultsHolder.Edit(innerCache => innerCache.AddRange(artist.SongsByArtist));
-        
+
     }
     [RelayCommand]
     public void LoadMoreSongs()
@@ -9105,19 +9124,19 @@ public void RemoveRule(VisualFilterRule rule)
         hashSetOfCurrentSongsIdInOrder = SearchResults.Select(x => x.Id).ToHashSet();
 
 
-        
+
     }
     public void SwapToPlayBackQueueToSongs()
     {
         hashSetOfCurrentSongsIdInOrder = SearchResults.Select(x => x.Id).ToHashSet();
 
         SearchResultsHolder.Edit(innerCache => innerCache.AddRange(PlaybackQueue));
-        
+
     }
 
     public void LoadFolderPaths()
     {
-        FolderPaths = RealmFactory.GetRealmInstance().All<AppStateModel>().FirstOrDefaultNullSafe()?.UserMusicFolders.Select(x=>x.SystemFolderPath).ToObservableCollection();  
+        FolderPaths = RealmFactory.GetRealmInstance().All<AppStateModel>().FirstOrDefaultNullSafe()?.UserMusicFolders.Select(x => x.SystemFolderPath).ToObservableCollection();
     }
 
     public async Task<AlbumModelView?> LoadAndSaveAlbumImageFromLastFMAsync(ArtistModelView? art, AlbumModelView? alb)
@@ -9148,15 +9167,59 @@ public void RemoveRule(VisualFilterRule rule)
     }
     public void LoadCurrentAudioDevice()
     {
-       SelectedAudioDevice=  _audioService.GetCurrentAudioOutputDevice();
+        SelectedAudioDevice = _audioService.GetCurrentAudioOutputDevice();
     }
-    public Task<SongModelView> ParseSingleFileToSongModel(string firstFile)
+    public async Task<SongModelView?> ParseSingleFileToSongModel(string filePath)
     {
-        // Implement the logic to parse a single file into a SongModel
-        Debugger.Break();
-        return Task.FromResult<SongModelView>(null!);
-    }
+        if (string.IsNullOrWhiteSpace(filePath) || !File.Exists(filePath))
+            return null;
 
+        // 1. Fast Realm lookup (runs on calling thread, disposed immediately)
+        using (var realm = RealmFactory.GetRealmInstance())
+        {
+            // Try exact match first (uses [Indexed] B-tree if FilePath is indexed), then case-insensitive fallback
+            var existing = realm.All<SongModel>().Filter("FilePath == $0", filePath).FirstOrDefault()
+                        ?? realm.All<SongModel>().Filter("FilePath ==[c] $0", filePath).FirstOrDefault();
+
+            if (existing != null)
+                return existing.ToSongModelView();
+        }
+
+        // 2. Not at that path -> parse on background thread
+        return await Task.Run(() =>
+        {
+            ProcessingConfig config = new ProcessingConfig(); // Ensure SupportedAudioExtensions is populated!
+            var metadataService = new MusicMetadataService();
+            var processor = new AudioFileProcessor(metadataService, config);
+
+            try
+            {
+                var result = processor.ProcessFile(filePath);
+                if (!result.Success || result.ProcessedSong == null)
+                {
+                    Debug.WriteLine($"Single-file parse failed: {string.Join(", ", result.Errors)}");
+                    return null;
+                }
+
+                // 3. Optional: check if same song exists in DB at a different path (via TitleDurationKey)
+                using (var bgRealm = RealmFactory.GetRealmInstance())
+                {
+                    var sameSongElsewhere = bgRealm.All<SongModel>()
+                        .Filter("TitleDurationKey == $0", result.ProcessedSong.TitleDurationKey)
+                        .FirstOrDefault();
+
+                    if (sameSongElsewhere != null)
+                        return sameSongElsewhere.ToSongModelView();
+                }
+
+                return result.ProcessedSong;
+            }
+            finally
+            {
+                processor.Cleanup();
+            }
+        }).ConfigureAwait(false);
+    }
 
 
     [RelayCommand]
@@ -9294,6 +9357,22 @@ public void RemoveRule(VisualFilterRule rule)
         }
     }
 
+    public async Task PlayExternalSongsAsync(List<SongModelView> songModels)
+    {
+        //throw new NotImplementedException();
+    }
+
+    [RelayCommand]
+    private async Task CopyFilePathToClipBoard (SongModelView selectedSong)
+    {
+        if (selectedSong is null) return;
+
+        var SongPlatPath = selectedSong.PlatformPath;
+        var songFormattedPath = selectedSong.FilePath;
+
+        string clipBoardText = $"Raw Path: {SongPlatPath} {Environment.NewLine}FormattedPath: {songFormattedPath}";
+        await Clipboard.Default.SetTextAsync(clipBoardText);
+    }
 }
 
 public enum CollectionViewMode

@@ -10,7 +10,7 @@ using FlyoutBase = Microsoft.UI.Xaml.Controls.Primitives.FlyoutBase;
 using ImageSource = Microsoft.Maui.Controls.ImageSource;
 
 namespace Dimmer.WinUI.Utils.StaticUtils;
-public static class PlatUtils
+public static partial class PlatUtils
 {
     [DllImport("user32.dll", SetLastError = true)]
     private static extern bool PrintWindow(IntPtr hwnd, IntPtr hdcBlt, uint nFlags);

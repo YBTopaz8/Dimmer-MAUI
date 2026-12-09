@@ -6,6 +6,7 @@ using Microsoft.UI.Xaml.Controls.Primitives;
 
 using static Dimmer.DimmerSearch.TQlStaticMethods;
 using Border = Microsoft.UI.Xaml.Controls.Border;
+using Grid = Microsoft.UI.Xaml.Controls.Grid;
 using Visibility = Microsoft.UI.Xaml.Visibility;
 
 // To learn more about WinUI, the WinUI project structure,
@@ -1249,7 +1250,10 @@ public sealed partial class AllSongsListPage : Page
 
     private void Grid_Loaded(object sender, RoutedEventArgs e)
     {
-
+        var songDataContext = ((Grid)sender).DataContext as SongModelView;
+        
+        if(songDataContext is null) return;
+            MyViewModel.SelectedSong = songDataContext;
     }
 
     private void AddEndAppBarBtn_Click(object sender, RoutedEventArgs e)
@@ -1308,5 +1312,25 @@ public sealed partial class AllSongsListPage : Page
     private void LoadingIndicator_Unloaded(object sender, RoutedEventArgs e)
     {
 
+    }
+
+    private void ShowFileAndSelectFileInExplorer_Clicked(object sender, RoutedEventArgs e)
+    {
+        MyViewModel.OpenAndSelectFileInExplorer(MyViewModel.SelectedSong!);
+    }
+
+    private void CopyFilePathToClipboard_click(object sender, RoutedEventArgs e)
+    {
+        MyViewModel.CopyFilePathToClipBoardCommand.Execute(MyViewModel.SelectedSong!);
+    }
+
+    private async void DeleteSongFromDisk_Click(object sender, RoutedEventArgs e)
+    {
+        await MyViewModel.DeleteSongAsync(MyViewModel.SelectedSong!);
+    }
+
+    private async void BlackListSong_Click(object sender, RoutedEventArgs e)
+    {
+        await MyViewModel.BlacklistSong(MyViewModel.SelectedSong!);
     }
 }

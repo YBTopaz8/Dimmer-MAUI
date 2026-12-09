@@ -20,8 +20,12 @@
     mc:Ignorable="d">
 
     <NavigationView
-        x:Name="nvSample"
+        x:Name="DimmerNavView"
         x:FieldModifier="Public"
+        AllowDrop="True"
+        Background="Transparent"
+        DragOver="nvSample_DragOver"
+        Drop="DimmerNavView_Drop"
         IsBackButtonVisible="Collapsed"
         IsSettingsVisible="False"
         IsTapEnabled="True"

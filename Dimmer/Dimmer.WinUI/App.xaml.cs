@@ -3,6 +3,7 @@ using Avalonia.Logging;
 using DevWinUI;
 using Dimmer.Utils;
 using Dimmer.WinUI.DimmerAudioWin;
+using DynamicData;
 using Microsoft.Windows.AppLifecycle;
 using System.Collections.Concurrent;
 using System.Reactive.Concurrency;
@@ -33,20 +34,30 @@ public partial class App : MauiWinUIApplication
             var mainInstance = AppInstance.FindOrRegisterForKey("MainDimmer");
             if (!mainInstance.IsCurrent)
             {
-                // This is a secondary instance. Redirect and exit.
                 var currentInstance = AppInstance.GetCurrent();
                 var args = currentInstance.GetActivatedEventArgs();
-                // Asynchronously redirect and then exit.
-                // No need to GetAwaiter().GetResult() here, fire and forget is okay for redirection.
-                _ = mainInstance.RedirectActivationToAsync(args); // Use discard _ for fire-and-forget
+
+                // RedirectActivationToAsync must complete before exiting,
+                // and must run off the STA thread to avoid deadlocking.
+                using var redirectSemaphore = new Semaphore(0, 1);
+                _ = Task.Run(async () =>
+                {
+                    try
+                    {
+                        await mainInstance.RedirectActivationToAsync(args).AsTask();
+                    }
+                    finally
+                    {
+                        redirectSemaphore.Release();
+                    }
+                });
+                redirectSemaphore.WaitOne(TimeSpan.FromSeconds(5));
 
                 Process.GetCurrentProcess().Kill();
-                return; // Essential to prevent further initialization of this instance
-
+                return;
             }
             else
             {
-                // This is the main instance. Subscribe to activated events.
                 mainInstance.Activated += MainInstance_Activated;
             }
 
@@ -109,7 +120,7 @@ public partial class App : MauiWinUIApplication
             // Just return and don't log it.
             return;
         }
-        var errorHandler = Services.GetService<IErrorHandler>();
+        var errorHandler = IPlatformApplication.Current.Services.GetService<IErrorHandler>();
         errorHandler?.HandleError((Exception)e.ExceptionObject);
         Exception exx = (Exception)e.ExceptionObject;
 
@@ -198,6 +209,7 @@ public partial class App : MauiWinUIApplication
     // This event handler is for the MAIN INSTANCE when it's activated by a redirected instance
     private void MainInstance_Activated(object? sender, AppActivationArguments e)
     {
+        
         try
         {
             if (e.Kind == ExtendedActivationKind.ToastNotification)
@@ -226,9 +238,13 @@ public partial class App : MauiWinUIApplication
 
     // A debouncer to process files in a single batch after a short delay.
     private readonly Debouncer _fileProcessingDebouncer = new(delayMilliseconds: 300);
-    
-    
-    protected async override void OnLaunched(Microsoft.UI.Xaml.LaunchActivatedEventArgs args)
+
+    private static readonly HashSet<string> SupportedAudioExtensions = new(StringComparer.OrdinalIgnoreCase)
+{
+    ".mp3", ".flac", ".opus", ".m4a", ".wav", ".ogg", ".aac", ".wma", ".alac", ".aiff"
+};
+
+    protected override void OnLaunched(Microsoft.UI.Xaml.LaunchActivatedEventArgs args)
     {
         base.OnLaunched(args);
         MainSyncContext = SynchronizationContext.Current!;
@@ -236,61 +252,103 @@ public partial class App : MauiWinUIApplication
         this.DebugSettings.LayoutCycleTracingLevel = LayoutCycleTracingLevel.High;
         this.DebugSettings.LayoutCycleDebugBreakLevel = LayoutCycleDebugBreakLevel.High;
 
-
         Utils.StaticUtils.UiThreads.EnsureInitialized();
-        //ContextMenuItem menu = new ContextMenuItem
-        //{
-        //    Title = "Open Dimmer Here",
-        //    Param = @"""{path}""",
-        //    AcceptFileFlag = (int)FileMatchFlagEnum.All,
-        //    AcceptDirectoryFlag = (int)(DirectoryMatchFlagEnum.Directory | DirectoryMatchFlagEnum.Background | DirectoryMatchFlagEnum.Desktop),
-        //    AcceptMultipleFilesFlag = (int)FilesMatchFlagEnum.Each,
-        //    Index = 0,
-        //    Enabled = true,
-        //    Icon = ProcessInfoHelper.GetFileVersionInfo().FileName,
-        //    Exe = "Dimmer.WinUI.exe"
-        //};
-        //var menuFolder = await ContextMenuService.CreateDefualtMenusFolderAsync();
-        //ContextMenuService menuService = new ContextMenuService(menuFolder);
-        //await menuService.SaveAsync(menu);
+
+        // 1. Handle COLD LAUNCH activation (when Dimmer wasn't already running)
+        var activatedArgs = AppInstance.GetCurrent().GetActivatedEventArgs();
+        HandleActivation(activatedArgs);
+
+        //WindowsFileAssociationHelper.RegisterUnpackagedFileAssociations();
     }
- 
 
-
-    /// <summary>
-    /// A unified handler for all app activations.
-    /// It extracts file paths and queues them for batch processing.
-    /// </summary>
     private void HandleActivation(AppActivationArguments args)
     {
-        if (args.Kind == ExtendedActivationKind.File && args.Data is IFileActivatedEventArgs fileArgs)
+        var paths = new List<string>();
+
+        if (args.Kind == ExtendedActivationKind.Launch)
         {
-            // Extract valid paths from the activation arguments
-            var validPaths = fileArgs.Files
-                .Select(file => (file as StorageFile)?.Path)
-                .Where(path => !string.IsNullOrEmpty(path))
-                .ToList(); // ToList to realize the query
+            string? rawArgs = (args.Data as ILaunchActivatedEventArgs)?.Arguments;
 
-            if (validPaths.Count != 0)
+            if (!string.IsNullOrWhiteSpace(rawArgs))
             {
-                // Add the new paths to our central queue
-                foreach (var path in validPaths)
-                {
-                    _activatedFilePaths.Enqueue(path!);
-                }
+                paths.AddRange(ParseCommandLinePaths(rawArgs));
+            }
 
-                // Trigger the debouncer. It will wait 200ms for more files.
-                // If another activation comes in within 200ms, it will reset the timer.
-                // This ensures we only process the final batch of files once.
-                _fileProcessingDebouncer.Debounce(ProcessFileBatch);
+            // Cold-launch fallback if ILaunchActivatedEventArgs.Arguments was empty
+            if (paths.Count == 0)
+            {
+                paths.AddRange(
+                    Environment.GetCommandLineArgs()
+                        .Skip(1)
+                        .Where(IsValidMediaOrFolderPath));
             }
         }
+        else if (args.Kind == ExtendedActivationKind.File && args.Data is IFileActivatedEventArgs fileArgs)
+        {
+            paths.AddRange(
+                fileArgs.Files
+                    .OfType<IStorageItem>()
+                    .Select(f => f.Path)
+                    .Where(p => !string.IsNullOrEmpty(p))!);
+        }
+        else if (args.Kind == ExtendedActivationKind.Protocol && args.Data is IProtocolActivatedEventArgs protoArgs)
+        {
+            Debug.WriteLine($"Protocol launch: {protoArgs.Uri}");
+        }
+
+        if (paths.Count > 0)
+        {
+            EnqueuePathsForPlayback(paths);
+        }
     }
+
+    private static IEnumerable<string> ParseCommandLinePaths(string commandLine)
+    {
+        // Matches quoted paths ("C:\My Music\song.mp3") or unquoted tokens
+        var matches = System.Text.RegularExpressions.Regex.Matches(commandLine, "\"([^\"]+)\"|([^\\s]+)");
+        foreach (System.Text.RegularExpressions.Match match in matches)
+        {
+            string candidate = match.Groups[1].Success ? match.Groups[1].Value : match.Groups[2].Value;
+            if (IsValidMediaOrFolderPath(candidate))
+                yield return candidate;
+        }
+    }
+
+    private static bool IsValidMediaOrFolderPath(string path)
+    {
+        if (string.IsNullOrWhiteSpace(path)) return false;
+
+        // Crucial: ILaunchActivatedEventArgs.Arguments often includes Dimmer.WinUI.exe itself as the first arg!
+        if (path.EndsWith(".exe", StringComparison.OrdinalIgnoreCase)) return false;
+        if (string.Equals(path, Environment.ProcessPath, StringComparison.OrdinalIgnoreCase)) return false;
+
+        return File.Exists(path) || Directory.Exists(path);
+    }
+    // Public so your Drag & Drop handler can call the exact same pipeline!
+    public void EnqueuePathsForPlayback(IEnumerable<string> paths)
+    {
+        bool added = false;
+        foreach (var path in paths)
+        {
+            if (!string.IsNullOrWhiteSpace(path) && (File.Exists(path) || Directory.Exists(path)))
+            {
+                _activatedFilePaths.Enqueue(path);
+                added = true;
+            }
+        }
+
+        if (added)
+        {
+            _fileProcessingDebouncer.Debounce(ProcessFileBatch);
+        }
+    }
+
+ 
+
     private void ProcessFileBatch()
     {
         m_window = PlatUtils.GetNativeWindowFromMAUIWindow();
 
-        // Safety check: MAUI might not have created the window yet
         if (m_window == null)
         {
             Task.Delay(300).ContinueWith(_ => ProcessFileBatch());
@@ -305,47 +363,53 @@ public partial class App : MauiWinUIApplication
 
         if (pathsToProcess.Count == 0) return;
 
-        m_window.DispatcherQueue.TryEnqueue(() =>
+        m_window.DispatcherQueue.TryEnqueue(async () =>
         {
-    
-    var mainVM = IPlatformApplication.Current?.Services.GetService<BaseViewModel>();
-            if (mainVM == null) return;
-
-            // NEW LOGIC: Check if this was a direct media file activation
-            var firstFile = pathsToProcess.First();
-            var isSingleAudioFile = pathsToProcess.Count == 1 &&
-                                    (firstFile.EndsWith(".mp3", StringComparison.OrdinalIgnoreCase) ||
-                                     firstFile.EndsWith(".flac", StringComparison.OrdinalIgnoreCase) ||
-                                     firstFile.EndsWith(".opus", StringComparison.OrdinalIgnoreCase) ||
-                                     firstFile.EndsWith(".m4a", StringComparison.OrdinalIgnoreCase) ||
-                                     firstFile.EndsWith(".wav", StringComparison.OrdinalIgnoreCase));
-
-            if (isSingleAudioFile)
+            try
             {
-                // The user double-clicked a specific song from File Explorer!
-                // 1. Pass to service to read metadata
-                //var singleSongModel = await mainVM.ParseSingleFileToSongModel(firstFile);
+                var mainVM = IPlatformApplication.Current?.Services.GetService<BaseViewModel>();
+                if (mainVM == null) return;
 
-                //// 2. Play immediately
-                //if (singleSongModel != null)
-                //{
-                //    // Add to queue if you want, but force play immediately
-                //    await mainVM.PlaySongAsync(singleSongModel);
-                //}
+                var audioFiles = pathsToProcess
+                    .Where(p => File.Exists(p) && SupportedAudioExtensions.Contains(Path.GetExtension(p)))
+                    .ToList();
+
+                var foldersOrOther = pathsToProcess.Except(audioFiles).ToList();
+
+                if (audioFiles.Count > 0 && foldersOrOther.Count == 0)
+                {
+                    // User double-clicked 1 song (or selected multiple songs and hit Enter / dropped them)
+                    var songModels = new List<SongModelView>();
+                    foreach (var file in audioFiles)
+                    {
+                        var song = await mainVM.ParseSingleFileToSongModel(file);
+                        if (song != null) songModels.Add(song);
+                    }
+
+                    if (songModels.Count > 0)
+                    {
+                        // Play the first immediately; if multiple were opened/dropped, queue the rest
+                        await mainVM.PlayExternalSongsAsync(songModels);
+                    }
+                }
+                else
+                {
+                    // Folders or mixed drop -> existing library ingestion
+                    mainVM.AddMusicFoldersByPassingToService(pathsToProcess);
+                }
+
+                // Bring Dimmer to front
+                var hwnd = PlatUtils.GetHWIdnInt(m_window);
+                PlatUtils.ShowWindow(hwnd, PlatUtils.SW_RESTORE);
+                m_window.Activate();
             }
-            else
+            catch (Exception ex)
             {
-                // The user dragged a folder, or selected 50 songs and pressed "Open"
-                // Use your existing bulk library logic
-                mainVM.AddMusicFoldersByPassingToService(pathsToProcess);
-            }
+                LogException(ex);
 
-            // Bring the window to the front!
-            var hwnd = PlatUtils.GetHWIdnInt(m_window);
-            PlatUtils.ShowWindow(hwnd, PlatUtils.SW_RESTORE);
+            }
         });
     }
-
     private static void CurrentDomain_FirstChanceException(object? sender, System.Runtime.ExceptionServices.FirstChanceExceptionEventArgs e)
     {
         string errorDetails = $"********** UNHANDLED EXCEPTION! **********\n" +

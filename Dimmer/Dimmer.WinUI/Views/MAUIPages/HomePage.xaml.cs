@@ -25,24 +25,22 @@ public partial class HomePage : ContentPage
 {
 
     public BaseViewModelWin MyViewModel { get; internal set; }
-    public LastFMViewModel MyLastFMViewModel { get; internal set; }
+
     SongModelView CurrentPlayingSong => MyViewModel.CurrentPlayingSongView;
     private readonly Compositor _compositor = PlatUtils.MainWindowCompositor;
     public HomePage(BaseViewModelWin vm, IWinUIWindowMgrService windowManagerService,
         LoginViewModelWin LoginVM,
-        LastFMViewModel lastFMViewModel,
+        
         SessionManagementViewModel sessVM)
     {
         InitializeComponent();
         BindingContext = vm;
         MyViewModel = vm;
-        MyLastFMViewModel = lastFMViewModel;
         windowMgrService = windowManagerService;
         this.loginVM = LoginVM;
         this.sessionVM = sessVM;
         MyViewModel.DumpCommand.Execute(null);
 
-        MyLastFMViewModel.LoadBaseViewModel(vm);
     }
 
     protected override void OnDisappearing()
@@ -342,11 +340,7 @@ public partial class HomePage : ContentPage
 
     }
 
-    private async void Logintolastfm_Clicked(object sender, EventArgs e)
-    {
-
-        await MyLastFMViewModel.LoginToLastfmAsync();
-    }
+    
 
     private void FindDuplicatesBtn_Clicked(object sender, EventArgs e)
     {
@@ -1286,32 +1280,7 @@ public partial class HomePage : ContentPage
 
     }
 
-    private async void ViewLastFM_Loaded(object sender, EventArgs e)
-    {
-        var send = (ImageButton)sender;
-
-
-        if (MyLastFMViewModel.LastFMService.IsAuthenticated && !string.IsNullOrEmpty(MyLastFMViewModel.CurrentUserLocal?.LastFMAccountInfo.Image.Url))
-        {
-            send.Source = MyViewModel.CurrentUserLocal.LastFMAccountInfo.Image.Url;
-        }
-
-
-        MyLastFMViewModel.LastFMService.IsAuthenticatedChanged
-          .ObserveOn(RxSchedulers.UI)
-          .Subscribe(
-        isAuthenticated =>
-        {
-            if (MyLastFMViewModel.LastFMUserInfo is null) return;
-            var urll= MyLastFMViewModel.LastFMUserInfo?.Images.FirstOrDefault(x => !string.IsNullOrEmpty(x.Url))?.Url;
-            if (!string.IsNullOrEmpty(urll))
-            {
-                send.Source = urll;
-            }
-
-        }).DisposeWith(this.compositeDisposable);
-    }
-
+    
     private async void PlaybackBtmSheettOpener_Clicked(object sender, EventArgs e)
     {
         BtmPart.IsVisible = true;

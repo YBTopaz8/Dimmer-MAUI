@@ -404,6 +404,8 @@
                                     </MenuFlyoutItem.Icon>
                                 </MenuFlyoutItem>
                                 <MenuFlyoutSeparator />
+                                <MenuFlyoutItem Click="BlackListSong_Click" Text="Blacklist" />
+                                <MenuFlyoutSeparator />
                                 <MenuFlyoutItem Foreground="{ThemeResource SystemFillColorCriticalBrush}" Text="Delete from Library / Disk">
                                     <MenuFlyoutItem.Icon>
                                         <FontIcon Foreground="{ThemeResource SystemFillColorCriticalBrush}" Glyph="&#xE74D;" />

@@ -64,6 +64,7 @@ public partial class AlbumModelView : ObservableObject
     public partial int TotalPlayDurationSeconds { get; set; }
     [ObservableProperty]
     public partial List<ArtistModelView>? Artists { get;  set; }
+    public string? ArtistsString => Artists != null ? string.Join(", ", Artists.Select(a => a.Name)) : string.Empty;
     [ObservableProperty]
     public partial ObservableCollection<SongModelView>? SongsInAlbum { get; set; }
     

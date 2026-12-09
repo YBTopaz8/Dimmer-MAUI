@@ -35,14 +35,12 @@ public sealed partial class SongDetailPage : Page
 
 
     BaseViewModelWin MyViewModel { get; set; }
-    public LastFMViewModel MyLastFMViewModel { get; internal set; }
     public SongStatsViewModel? MySongStatsViewModel { get; private set; }
     public CompositeDisposable compDisp { get; set; }
 
     protected override async void OnNavigatedTo(NavigationEventArgs e)
     {
         base.OnNavigatedTo(e);
-        MyLastFMViewModel = IPlatformApplication.Current!.Services.GetService<LastFMViewModel>()!;
         MySongStatsViewModel = IPlatformApplication.Current.Services.GetService<SongStatsViewModel>();
         //DetailedSong = DetailedSong is null ? MyViewModel.SelectedSong : DetailedSong;
 
@@ -96,7 +94,6 @@ public sealed partial class SongDetailPage : Page
 
         MyViewModel.CurrentPageEnum = CurrentPage.SingleSongPage;
         await MyViewModel.LoadLyricsFromOnlineOrDBIfNeededAsync(MyViewModel.SelectedSong!);
-        await MyLastFMViewModel.LoadSelectedSongLastFMData();
 
 
     }

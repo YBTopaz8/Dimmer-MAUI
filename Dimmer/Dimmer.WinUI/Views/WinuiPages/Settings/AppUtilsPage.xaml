@@ -7,11 +7,15 @@
     xmlns:devWin="using:DevWinUI"
     xmlns:local="using:Dimmer.WinUI.Views.WinuiPages.Settings"
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
-    mc:Ignorable="d"
-    >
+    mc:Ignorable="d">
 
     <ScrollViewer>
         <StackPanel>
+
+
+            <Button Click="SetAppAsDefaultButton_Click" Content="Set Dimmer as Default Player" />
+
+
             <Expander Header="Lyrics Section">
                 <Expander.Content>
                     <StackPanel>
@@ -25,8 +29,7 @@
                             IsIndeterminate="False"
                             Progress="{x:Bind MyViewModel.LyricsProgressValue, Mode=OneWay}"
                             ProgressRingVisibility="Visible"
-                            Visibility="Visible"
-                            />
+                            Visibility="Visible" />
                     </StackPanel>
                 </Expander.Content>
             </Expander>
@@ -43,8 +46,7 @@
                             Maximum="1"
                             Minimum="0"
                             Visibility="Visible"
-                            Value="{x:Bind MyViewModel.CoverProgressValue, Mode=OneWay}"
-                            />
+                            Value="{x:Bind MyViewModel.CoverProgressValue, Mode=OneWay}" />
                     </StackPanel>
                 </Expander.Content>
             </Expander>

@@ -44,8 +44,8 @@ public partial class LastFMViewModel : ObservableObject
     public partial bool ScrobbleOnCompletion { get; set; } = true;
 
 
-
-    public BaseViewModel? _baseViewModel;
+    public BaseViewModel? BaseViewModel => _baseViewModel;
+    private BaseViewModel? _baseViewModel;
 
     public void LoadBaseViewModel(BaseViewModel baseVM)
     {
@@ -315,6 +315,7 @@ public partial class LastFMViewModel : ObservableObject
 
 
     public static string WindowActivationRequestTypeStatic=string.Empty;
+    public static string LastFMUNameStatic=string.Empty;
 
     [ObservableProperty]
     public partial string LastFMName { get; set; } = string.Empty;
@@ -371,7 +372,15 @@ public partial class LastFMViewModel : ObservableObject
         {
 
             string? lastFMUName = lastfmUname;
-            if (string.IsNullOrEmpty(lastFMUName)) return;
+            if (string.IsNullOrEmpty(lastFMUName) && !string.IsNullOrEmpty(LastFMName))
+            {
+                lastFMUName = LastFMName;
+            }
+            else
+            {
+                await Shell.Current.DisplayAlertAsync("Login Error", "Last.fm username is required to complete login.", "OK");
+                return;
+            }
 
             IsLastfmAuthenticated = await lastfmService.CompleteAuthenticationAsync(lastFMUName);
             if (IsLastfmAuthenticated)

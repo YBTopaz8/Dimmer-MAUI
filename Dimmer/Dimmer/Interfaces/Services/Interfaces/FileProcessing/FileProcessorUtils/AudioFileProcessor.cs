@@ -46,11 +46,12 @@ public class AudioFileProcessor : IAudioFileProcessor
     {
 
         long actualFileSize = 0;
+        var result = new FileProcessingResult(filePath);
+
         try
         {
 
-            var result = new FileProcessingResult(filePath);
-
+            
             if (!TaggingUtils.IsValidFile(filePath, _config.SupportedAudioExtensions))
             {
 
@@ -248,8 +249,10 @@ public class AudioFileProcessor : IAudioFileProcessor
         }
         catch (Exception ex)
         {
+            result.Errors.Add(ex.Message); 
+            result.Success = false; 
+            return result;
 
-            throw new Exception(ex.Message);
         }
     }
 

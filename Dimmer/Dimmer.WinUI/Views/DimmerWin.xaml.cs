@@ -1,9 +1,11 @@
+
 using DevWinUI;
 using Dimmer.WinUI.Views.CustomViews.WinuiViews;
 using Dimmer.WinUI.Views.WinuiPages.AlbumSection;
 using Dimmer.WinUI.Views.WinuiPages.DimmsSection;
 using Dimmer.WinUI.Views.WinuiPages.PlaylistSection;
 using Microsoft.UI.Composition.SystemBackdrops;
+using System.Collections.Concurrent;
 using System.Reactive.Disposables;
 using System.Reactive.Disposables.Fluent;
 using static Dimmer.DimmerSearch.TQlStaticMethods;
@@ -46,8 +48,18 @@ public sealed partial class DimmerWin : Window
 #endif
 
    
-
+        
     }
+
+
+
+
+
+
+
+
+
+
 
     /// <summary>
     /// Navigates to page. and Snaps MAUI Panel to WinUI
@@ -147,12 +159,14 @@ public sealed partial class DimmerWin : Window
 
 
 
+    
 
     private bool _isDialogActive = false;
     private readonly Microsoft.UI.Composition.Compositor _compositorMainGrid;
 
     private void Window_SizeChanged(object sender, WindowSizeChangedEventArgs args)
     {
+        
 
         Debug.WriteLine($"New window size: {args.Size.Width} x {args.Size.Height}");
     }
@@ -380,14 +394,14 @@ public sealed partial class DimmerWin : Window
         if (navPageType == typeof(AllSongsListPage))
         {
             ScrollToCurrentSong.Visibility = Visibility.Visible;
-            nvSample.IsPaneOpen = true;
+            DimmerNavView.IsPaneOpen = true;
             TopRowGrid.Visibility = Visibility.Visible;
             ContentFrame.BackStack.Clear();
         }
         else
         {
             ScrollToCurrentSong.Visibility = Visibility.Collapsed;
-            nvSample.IsPaneOpen = false;
+            DimmerNavView.IsPaneOpen = false;
             TopRowGrid.Visibility = Visibility.Collapsed;
         }
 
@@ -958,4 +972,44 @@ public sealed partial class DimmerWin : Window
         MyViewModel.NavigateToAnyPageOfGivenType(typeof(NowPlayingPage));
 
     }
+
+    private void nvSample_DragOver(object sender, DragEventArgs e)
+    {
+        if (e.DataView.Contains(Windows.ApplicationModel.DataTransfer.StandardDataFormats.StorageItems))
+        {
+            e.AcceptedOperation = Windows.ApplicationModel.DataTransfer.DataPackageOperation.Copy;
+            e.DragUIOverride.Caption = "Play in Dimmer";
+            e.DragUIOverride.IsCaptionVisible = true;
+            e.DragUIOverride.IsGlyphVisible = true;
+        }
+        
+    }
+
+    private async void DimmerNavView_Drop(object sender, DragEventArgs e)
+    {
+        if (!e.DataView.Contains(Windows.ApplicationModel.DataTransfer.StandardDataFormats.StorageItems))
+            return;
+
+        // Deferral is good practice when doing async work inside Drop
+        var deferral = e.GetDeferral();
+        try
+        {
+            var items = await e.DataView.GetStorageItemsAsync();
+            var paths = items
+                .Select(item => item.Path)
+                .Where(p => !string.IsNullOrEmpty(p))
+                .ToList();
+
+            if (paths.Count > 0)
+            {
+                // Feeds into the EXACT SAME pipeline as double-click!
+                ((App)Microsoft.UI.Xaml.Application.Current).EnqueuePathsForPlayback(paths);
+            }
+        }
+        finally
+        {
+            deferral.Complete();
+        }
+    }
+
 }

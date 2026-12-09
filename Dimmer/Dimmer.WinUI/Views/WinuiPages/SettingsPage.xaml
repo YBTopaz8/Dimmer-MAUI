@@ -18,8 +18,7 @@
     xmlns:queryBuilder="queries"
     xmlns:tql="clr-namespace:Dimmer.DimmerSearch.TQL;assembly=Dimmer"
     xmlns:vm="clr-namespace:Dimmer.WinUI.ViewModel"
-    mc:Ignorable="d"
-    >
+    mc:Ignorable="d">
     <Page.Resources>
         <ResourceDictionary>
             <convertersWinUI:BoolToVisibilityConverter x:Key="BoolToVisibilityConverter" />
@@ -33,8 +32,7 @@
             x:Name="MainGrid"
             Padding="5"
             Background="{ThemeResource ApplicationPageBackgroundThemeBrush}"
-            RowSpacing="10"
-            >
+            RowSpacing="10">
 
             <Grid.RowDefinitions>
                 <RowDefinition Height="*" />
@@ -49,44 +47,37 @@
                 IsTabStop="False"
                 Loaded="SettingsNavView_Loaded"
                 PaneDisplayMode="Top"
-                SelectionChanged="SettingsNavView_SelectionChanged"
-                >
+                SelectionChanged="SettingsNavView_SelectionChanged">
                 <NavigationView.MenuItems>
                     <NavigationViewItem
                         Content="Folders"
                         Tag="foldersPage"
-                        ToolTipService.ToolTip="Folders"
-                        />
+                        ToolTipService.ToolTip="Folders" />
 
                     <NavigationViewItem
                         Content="BackUp/Restore"
                         Tag="backUpRestorePage"
-                        ToolTipService.ToolTip="BackUp/Restore"
-                        >
+                        ToolTipService.ToolTip="BackUp/Restore">
                         <NavigationViewItem.MenuItems>
                             <NavigationViewItem
                                 Content="Backup"
                                 Tag="backupPage"
-                                ToolTipService.ToolTip="Backup"
-                                />
+                                ToolTipService.ToolTip="Backup" />
                             <NavigationViewItem
                                 Content="Restore"
                                 Tag="restorePage"
-                                ToolTipService.ToolTip="Restore"
-                                />
+                                ToolTipService.ToolTip="Restore" />
                         </NavigationViewItem.MenuItems>
                     </NavigationViewItem>
                     <NavigationViewItem
                         Content="Utilities"
                         SelectsOnInvoked="False"
-                        ToolTipService.ToolTip="Document options"
-                        >
+                        ToolTipService.ToolTip="Document options">
                         <NavigationViewItem.MenuItems>
                             <NavigationViewItem
                                 Content="App Utilities"
                                 Tag="appUtilsPage"
-                                ToolTipService.ToolTip="Edit App Preferences"
-                                />
+                                ToolTipService.ToolTip="Edit App Preferences" />
 
                         </NavigationViewItem.MenuItems>
                     </NavigationViewItem>
@@ -100,14 +91,12 @@
                 Padding="5"
                 Orientation="Horizontal"
                 Spacing="5"
-                Visibility="Visible"
-                >
+                Visibility="Visible">
 
                 <Button
                     x:Name="OptionLogBtn"
                     Content="View Songs"
-                    Loaded="OptionLogBtn_Loaded"
-                    />
+                    Loaded="OptionLogBtn_Loaded" />
             </StackPanel>
 
         </Grid>
@@ -117,35 +106,30 @@
             MinWidth="800"
             HorizontalAlignment="Center"
             Loaded="BackUpRestoreGrid_Loaded"
-            Visibility="Collapsed"
-            >
+            Visibility="Collapsed">
             <ScrollViewer>
 
                 <StackPanel Background="#1d1d1d" CornerRadius="10">
                     <SelectorBar
                         x:Name="BackUpRestoreSelector"
                         HorizontalAlignment="Center"
-                        SelectionChanged="BackUpRestoreSelector_SelectionChanged"
-                        >
+                        SelectionChanged="BackUpRestoreSelector_SelectionChanged">
                         <SelectorBarItem
                             x:Name="BackUpSelector"
                             Icon="Download"
                             IsSelected="True"
-                            Text="Restore"
-                            />
+                            Text="Restore" />
                         <SelectorBarItem
                             x:Name="RestoreSelector"
                             Icon="SaveLocal"
-                            Text="Backup"
-                            />
+                            Text="Backup" />
                     </SelectorBar>
 
                     <Frame
                         x:Name="ContentFrame"
                         Grid.Row="1"
                         x:FieldModifier="Public"
-                        IsNavigationStackEnabled="False"
-                        />
+                        IsNavigationStackEnabled="False" />
                 </StackPanel>
             </ScrollViewer>
         </Grid>

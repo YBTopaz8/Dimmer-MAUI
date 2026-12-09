@@ -56,4 +56,22 @@ public sealed partial class AppUtilsPage : Page
             TaskbarHelper.SetProgressValue(windowHandle, covProg, 100);
         });
     }
+
+    private void Button_Click(object sender, RoutedEventArgs e)
+    {
+
+    }
+    private async void SetAppAsDefaultButton_Click(object sender, RoutedEventArgs e)
+    {
+
+        string aumid = Windows.ApplicationModel.AppInfo.Current.AppUserModelId;
+        var deepLink = new Uri($"ms-settings:defaultapps?registeredAUMID={Uri.EscapeDataString(aumid)}");
+
+        bool launched = await Windows.System.Launcher.LaunchUriAsync(deepLink);
+        if (!launched)
+        {
+            // Fallback for older Windows 10 builds
+            await Windows.System.Launcher.LaunchUriAsync(new Uri("ms-settings:defaultapps"));
+        }
+    }
 }
