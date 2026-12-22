@@ -73,9 +73,18 @@ public static class AstSplitter
         };
     }
 
+    // Realm string operators can't ignore accents, so a positive text clause in RQL would drop
+    // "Dorée" for the query "doree" before the in-memory predicate ever sees it.
+    // Negated clauses are safe to keep: there RQL only excludes too few songs, never too many.
+    // Unknown fields fall back to "any", which is a text field.
+    private static bool IsTextField(string field) =>
+        !FieldRegistry.FieldsByAlias.TryGetValue(field, out var def) || def.Type == FieldType.Text;
+
     private static bool IsDatabaseNode(IQueryNode node) => node switch
     {
         ClauseNode c when c.Operator == "~" => false,
+        ClauseNode c when c.Operator != "matchall" && !c.IsNegated && IsTextField(c.Field) => false,
+        InNode i when !i.IsNegated && IsTextField(i.Field) => false,
         ClauseNode c when FieldRegistry.FieldsByAlias.TryGetValue(c.Field, out var def) && def.Type == FieldType.Date => false,
         ClauseNode => true,
         InNode i when FieldRegistry.FieldsByAlias.TryGetValue(i.Field, out var def) && def.Type != FieldType.Date => true,

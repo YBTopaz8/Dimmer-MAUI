@@ -35,7 +35,7 @@ public class HybridExecutionTests
     {
         AssertQuery(
             query: "artist:Tool",
-            expectedRql: "OtherArtistsName CONTAINS[c] 'Tool'",
+            expectedRql: "TRUEPREDICATE",
             expectedFilter: s => s.OtherArtistsName == "Tool"
         );
     }
@@ -103,7 +103,7 @@ public class HybridExecutionTests
     {
         AssertQuery(
             query: "artist:Nirvana or genre:Electronic",
-            expectedRql: "(OtherArtistsName CONTAINS[c] 'Nirvana' OR GenreName CONTAINS[c] 'Electronic')",
+            expectedRql: "TRUEPREDICATE",
             expectedFilter: s => s.OtherArtistsName == "Nirvana" || s.GenreName == "Electronic"
         );
     }

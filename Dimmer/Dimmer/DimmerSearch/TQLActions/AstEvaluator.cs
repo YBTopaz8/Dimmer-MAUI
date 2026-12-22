@@ -45,8 +45,7 @@ public class AstEvaluator
 
             _ =>
                 node.Values.Any(val =>
-                    SemanticQueryHelpers.GetStringProp(song, fieldDef.PropertyName)
-                        .Equals(val, StringComparison.OrdinalIgnoreCase))
+                    TqlTextMatcher.AreEqual(SemanticQueryHelpers.GetStringProp(song, fieldDef.PropertyName), val))
         };
 
         return node.IsNegated ? !result : result;
@@ -111,12 +110,12 @@ public class AstEvaluator
 
                 result = node.Operator switch
                 {
-                    "=" => songValue.Equals(queryValue, StringComparison.OrdinalIgnoreCase),
-                    "^" => songValue.StartsWith(queryValue, StringComparison.OrdinalIgnoreCase),
-                    "$" => songValue.EndsWith(queryValue, StringComparison.OrdinalIgnoreCase),
+                    "=" => TqlTextMatcher.AreEqual(songValue, queryValue),
+                    "^" => TqlTextMatcher.StartsWith(songValue, queryValue),
+                    "$" => TqlTextMatcher.EndsWith(songValue, queryValue),
                     "~" => Math.Abs(songValue.Length - queryValue.Length) <= 2 &&
                            Levenshtein.Distance(songValue.ToLowerInvariant(), queryValue.ToLowerInvariant()) <= 2,
-                    _ => songValue.Contains(queryValue, StringComparison.OrdinalIgnoreCase),
+                    _ => TqlTextMatcher.Contains(songValue, queryValue),
                 };
                 break;
 
