@@ -87,20 +87,20 @@ public class AutocompleteEngine
             {
                 case "OtherArtistsName":
                     return artistSource
-                        .Where(a => a != null && a.StartsWith(valuePrefix, StringComparison.OrdinalIgnoreCase))
+                        .Where(a => a != null && TqlTextMatcher.StartsWith(a, valuePrefix))
                         .Select(a => a.Contains(' ') ? $"\"{a}\"" : a) // Quote if it has spaces
                         .Take(10).ToObservableCollection();
 
                 case "AlbumName":
 
                     return albumSource
-                        .Where(a => a != null && a.StartsWith(valuePrefix, StringComparison.OrdinalIgnoreCase))
+                        .Where(a => a != null && TqlTextMatcher.StartsWith(a, valuePrefix))
                         .Select(a => a.Contains(' ') ? $"\"{a}\"" : a)
                         .Take(10).ToObservableCollection();
 
                 case "GenreName":
                     return genreSource
-                       .Where(g => g != null && g.StartsWith(valuePrefix, StringComparison.OrdinalIgnoreCase))
+                       .Where(g => g != null && TqlTextMatcher.StartsWith(g, valuePrefix))
                        .Take(10).ToObservableCollection();
 
                 case "ReleaseYear":
