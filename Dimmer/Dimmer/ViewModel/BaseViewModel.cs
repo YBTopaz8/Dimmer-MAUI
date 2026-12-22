@@ -4195,7 +4195,6 @@ public partial class BaseViewModel : ObservableObject, IDisposable
                     !TaggingUtils.FileExists(songToPlay.FilePath))
             {
                 _logger.LogError("Song file not found for '{Title}'.", songToPlay.Title);
-                await ValidateSongAsync(songToPlay);
                 return false; // Playback failed
             }
 
@@ -4254,6 +4253,8 @@ public partial class BaseViewModel : ObservableObject, IDisposable
 
             Debug.WriteLine("PlaySong invoked for: " + songToPlay.Title);
 
+            if (await PromptIfSongFileMissingAsync(songToPlay))
+                return;
 
             var sourceList = new List<SongModelView>();
             int startIndex = -1;
@@ -4433,37 +4434,40 @@ public partial class BaseViewModel : ObservableObject, IDisposable
         }
     }
 
-    private async Task PlaySongAtIndexAsync(int index)
+    private async Task PlaySongAtIndexAsync(int index, int direction = 1)
     {
-        if (_playbackQueue == null || index < 0 || index >= _playbackQueue.Count)
+        // If playback fails (e.g., file deleted), skip to the following track in the same direction.
+        // Each song is tried at most once, so a queue full of missing files can't loop forever.
+        int attemptsLeft = _playbackQueue?.Count ?? 0;
+        while (attemptsLeft-- > 0 && index >= 0 && index < _playbackQueue.Count)
         {
-            _logger.LogInformation("Playback stopped: Index {Index} is out of bounds.", index);
-            await PlayInternalAsync(null); // Stop playback
-            return;
+            if (await PlayInternalAsync(_playbackQueue[index]))
+                return;
+
+            int nextIndex = GetNextIndexInQueue(direction, index);
+            if (nextIndex == index) // Repeat one: there is nothing else to try
+                break;
+            index = nextIndex;
         }
 
-        var songToPlay = _playbackQueue[index];
-
-        // If playback fails (e.g., file deleted), automatically skip to the next track.
-        if (!await PlayInternalAsync(songToPlay))
-        {
-
-
-            await NextTrackAsync();
-        }
+        _logger.LogInformation("Playback stopped: no playable song at or after index {Index}.", index);
+        await PlayInternalAsync(null); // Stop playback
     }
 
-    private int GetNextIndexInQueue(int direction)
+    private int GetNextIndexInQueue(int direction) =>
+        GetNextIndexInQueue(direction, _currentPlayinSongIndexInPlaybackQueue);
+
+    private int GetNextIndexInQueue(int direction, int fromIndex)
     {
         if (_playbackQueue.Count == 0)
             return -1;
 
         if (CurrentRepeatMode == RepeatMode.One)
         {
-            return _currentPlayinSongIndexInPlaybackQueue;
+            return fromIndex;
         }
 
-        int nextIndex = _currentPlayinSongIndexInPlaybackQueue + direction;
+        int nextIndex = fromIndex + direction;
 
 
         if (nextIndex >= _playbackQueue.Count)
@@ -4494,6 +4498,9 @@ public partial class BaseViewModel : ObservableObject, IDisposable
         int index = songIndex != -1 ? songIndex : PlaybackQueue.IndexOf(songToPlay!);
         if (index != -1)
         {
+            if (index >= 0 && index < PlaybackQueue.Count && await PromptIfSongFileMissingAsync(PlaybackQueue[index]))
+                return;
+
             await PlaySongAtIndexAsync(index);
         }
         else
@@ -4563,6 +4570,9 @@ public partial class BaseViewModel : ObservableObject, IDisposable
         {
             if (_audioService.CurrentTrackMetadata is null)
             {
+                if (await PromptIfSongFileMissingAsync(CurrentPlayingSongView))
+                    return;
+
                 await _audioService.InitializeAsync(CurrentPlayingSongView, CurrentTrackPositionSeconds);
                 return;
             }
@@ -4670,7 +4680,7 @@ public partial class BaseViewModel : ObservableObject, IDisposable
             ScrobblePreviousSongToLastFM = true;
         }
         var prevIndex = GetNextIndexInQueue(-1);
-        await PlaySongAtIndexAsync(prevIndex);
+        await PlaySongAtIndexAsync(prevIndex, direction: -1);
     }
 
     #region Private Playback Helper Methods
@@ -6508,6 +6518,41 @@ public partial class BaseViewModel : ObservableObject, IDisposable
         {
             IsReconcilingLibrary = false;
         }
+    }
+
+    /// <summary>
+    /// When the song's file is gone, tells the user and lets them decide whether to also drop its data.
+    /// </summary>
+    /// <returns>True if the file is missing and the song can't be played.</returns>
+    private async Task<bool> PromptIfSongFileMissingAsync(SongModelView song)
+    {
+        if (TaggingUtils.FileExists(song.FilePath))
+            return false;
+
+        _logger.LogWarning("Song file not found for '{Title}'.", song.Title);
+        try
+        {
+            var message = $"""
+                The file for this song was moved or deleted, so it can't be played.
+
+                Title: {song.Title}
+                Artist: {song.OtherArtistsName}
+                Album: {song.AlbumName}
+                Plays: {song.PlayCount}
+                Skips: {song.SkipCount}
+                Favorite: {(song.IsFavorite ? "Yes" : "No")}
+
+                Remove it and its data from your library?
+                """;
+
+            if (await _dialogueService.ShowConfirmationAsync("Song file not found", message, "Remove", "Keep"))
+                await ValidateSongAsync(song);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Failed to handle the missing file of '{Title}'.", song.Title);
+        }
+        return true;
     }
 
     [RelayCommand]

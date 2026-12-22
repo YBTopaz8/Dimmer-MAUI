@@ -11,11 +11,8 @@ public class DialogueService : IDialogueService
 {
     public async Task<bool> ShowConfirmationAsync(string title, string message, string accept, string cancel)
     {
-
-        await Shell.Current.DisplayAlertAsync(title, message, accept, cancel);
-        // Implementation of the confirmation dialog
-        // This is a placeholder; actual implementation will depend on the UI framework being used.
-        return await Task.FromResult(true); // Simulate user accepting the dialog
+        return await MainThread.InvokeOnMainThreadAsync(
+            () => Shell.Current.DisplayAlertAsync(title, message, accept, cancel));
     }
     public async Task ShowAlertAsync(string title, string message, string accept)
     {
