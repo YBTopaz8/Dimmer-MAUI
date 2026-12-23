@@ -108,37 +108,8 @@
             </DataTemplate>
 
             <DataTemplate x:Key="LinearDataType" x:DataType="models:SongModelView">
-                <dx:SwipeContainer FullSwipeMode="Both">
-                    <!--  Swipe RIGHT (→) reveals StartSwipeItems: Toggle Favorite  -->
-                    <dx:SwipeContainer.StartSwipeItems>
-                        <dx:SwipeContainerItem
-                            BackgroundColor="#D81B60"
-                            Caption="Fav"
-                            Image="heart.png"
-                            Tap="SwipeFavItem_Tap">
-                            <dx:SwipeContainerItem.Triggers>
-                                <DataTrigger
-                                    Binding="{Binding IsFavorite}"
-                                    TargetType="dx:SwipeContainerItem"
-                                    Value="True">
-                                    <Setter Property="Caption" Value="Unfav" />
-                                    <Setter Property="BackgroundColor" Value="#6A1B9A" />
-                                </DataTrigger>
-                            </dx:SwipeContainerItem.Triggers>
-                        </dx:SwipeContainerItem>
-                    </dx:SwipeContainer.StartSwipeItems>
-
-                    <!--  Swipe LEFT (←) reveals EndSwipeItems: Add Next to Queue  -->
-                    <dx:SwipeContainer.EndSwipeItems>
-                        <dx:SwipeContainerItem
-                            BackgroundColor="DarkSlateBlue"
-                            Caption="Play Next"
-                            Image="skipnext.png"
-                            Tap="SwipeQueueNextItem_Tap" />
-                    </dx:SwipeContainer.EndSwipeItems>
-
-                    <!--  Your existing row UI goes inside ItemView  -->
-                    <dx:SwipeContainer.ItemView>
+               
+                
                         <Grid
                             ColumnDefinitions="80,*,auto"
                             ColumnSpacing="3"
@@ -275,8 +246,6 @@
                             </dx:DXButton>
 
                         </Grid>
-                    </dx:SwipeContainer.ItemView>
-                </dx:SwipeContainer>
             </DataTemplate>
             <DataTemplate x:Key="SearchTemplate" x:DataType="models:SongModelView">
                 <Grid
@@ -479,7 +448,9 @@
 
 
                                 <mdc:RichLabel FontColor="{AppThemeBinding Light=Black, Dark=White}" FontSize="20">
-                                    <mdc:BoldInlineText Text="{Binding VisibleItemCount, Source={x:Reference SongsCV}}" />
+                                    <mdc:BoldInlineText
+                                        
+                                        Text="{Binding VisibleItemCount, Source={x:Reference SongsCV}}" />
                                     <mdc:InlineText Text="Songs" />
                                 </mdc:RichLabel>
 

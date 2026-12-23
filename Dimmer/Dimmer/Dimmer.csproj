@@ -5,7 +5,7 @@
 	
 	
 	<PropertyGroup>
-		<TargetFrameworks>net10.0-windows10.0.19041.0;net10.0-android</TargetFrameworks>
+		<TargetFrameworks>net11.0-windows10.0.19041.0;net11.0-android</TargetFrameworks>
 		
     <!--<TargetFrameworks>net10.0;net10.0-android</TargetFrameworks>-->
 		<SingleProject>true</SingleProject>
@@ -14,7 +14,7 @@
 		<UseMaui>true</UseMaui>
 		<Nullable>enable</Nullable>
 		<LangVersion>preview</LangVersion>
-		<Version>2.0.3</Version>
+		<Version>2.0.4</Version>
 		
 		
 

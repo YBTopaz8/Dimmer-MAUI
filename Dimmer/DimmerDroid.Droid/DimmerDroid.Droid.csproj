@@ -4,7 +4,7 @@
 	<Import Project="..\..\DimmerExternals.props" Condition="Exists('..\..\DimmerExternals.props')" />
 	<Import Project="..\..\..\DimmerExternals.props" Condition="Exists('..\..\..\DimmerExternals.props')" />
 	<PropertyGroup>
-		<TargetFramework>net10.0-android</TargetFramework>
+		<TargetFramework>net11.0-android</TargetFramework>
 		<SupportedOSPlatformVersion>24.0</SupportedOSPlatformVersion>
 		<UseMaterial3>true</UseMaterial3>
     <!--<RuntimeIdentifiers>android-arm;android-arm64;android-x86;android-x64</RuntimeIdentifiers>
@@ -20,7 +20,7 @@
 	
 	<!-- When debugging locally (Emulators or USB phones), build everything so it always works -->
 	<PropertyGroup Condition="'$(Configuration)' == 'Debug'">
-		<RuntimeIdentifiers>android-arm;android-arm64;android-x86;android-x64</RuntimeIdentifiers>
+		<RuntimeIdentifiers>android-arm;android-arm64;android-x64</RuntimeIdentifiers>
 	</PropertyGroup>
 
 	<!-- When Publishing (dotnet publish -c Release), ONLY build ARM64 to keep the APK tiny -->

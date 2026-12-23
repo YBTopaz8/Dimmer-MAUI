@@ -2554,7 +2554,7 @@ public partial class BaseViewModel : ObservableObject, IDisposable
     public partial double CrossfadeBalance { get; set; } = 0.5;
     partial void OnCrossfadeBalanceChanged(double value)
     => _audioService.SetDjCrossFade(value);
-    public static string CurrentAppVersion = "2.0.3";
+    public static string CurrentAppVersion = "2.0.4";
     public static string CurrentAppStage = "Beta";
 
     [ObservableProperty]

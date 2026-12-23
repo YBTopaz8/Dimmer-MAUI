@@ -260,6 +260,7 @@ public partial class NowPlayingView : ContentView
         if(MyViewModel.AvailableDevices?.Count<1)
         {
             await MyViewModel.LoadAllAudioDevices();
+
         }
     }
 }

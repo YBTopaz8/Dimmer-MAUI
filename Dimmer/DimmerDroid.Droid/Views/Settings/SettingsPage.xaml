@@ -34,57 +34,7 @@
 
             </dx:DXStackLayout>
 
-            <dx:DXStackLayout>
-                <dx:DXStackLayout.Triggers>
-                    <DataTrigger
-                        Binding="{Binding IsExpanded, Source={x:Reference LastFmExpander}}"
-                        TargetType="dx:DXStackLayout"
-                        Value="true">
-                        <Setter Property="BorderThickness" Value="1" />
-                        <Setter Property="BorderColor" Value="DarkSlateBlue" />
-
-                    </DataTrigger>
-                    <DataTrigger
-                        Binding="{Binding IsExpanded, Source={x:Reference LastFmExpander}}"
-                        TargetType="dx:DXStackLayout"
-                        Value="false">
-                        <Setter Property="BorderThickness" Value="0" />
-                        <Setter Property="BorderColor" Value="Transparent" />
-
-                    </DataTrigger>
-                </dx:DXStackLayout.Triggers>
-                <dx:Chip
-                    x:Name="LastFMHeaderChip"
-                    Icon="arrowdown.png"
-                    IsIconVisible="True"
-                    TapCommand="{Binding Commands.ToggleExpandState, Source={x:Reference LastFmExpander}}"
-                    Text="Last FM" />
-                <dx:DXExpander x:Name="LastFmExpander" IsExpanded="False">
-                    <dx:DXExpander.Content>
-                        <dx:DXStackLayout ItemSpacing="10">
-                            <Label Text="Username" />
-                            <dx:TextEdit
-                                x:Name="LastFMUname"
-                                PlaceholderColor="Gray"
-                                PlaceholderText="Ex. YBTopaz8.."
-                                ReturnType="Go" />
-
-
-
-
-                            <dx:DXButton
-                                x:Name="ConnectToLastFM"
-                                BackgroundColor="Red"
-                                Clicked="ConnectToLastFM_Clicked"
-                                Icon="lastfm.png"
-                                IconColor="White"
-                                ShowContent="False" />
-
-                        </dx:DXStackLayout>
-                    </dx:DXExpander.Content>
-                </dx:DXExpander>
-            </dx:DXStackLayout>
-
+           
             <dx:DXStackLayout>
 
                 <dx:DXStackLayout.Triggers>

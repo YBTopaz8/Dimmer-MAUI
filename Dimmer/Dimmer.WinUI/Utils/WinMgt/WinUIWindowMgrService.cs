@@ -400,35 +400,17 @@ public partial class WinUIWindowMgrService : IWinUIWindowMgrService
             Debug.WriteLine($"Native WinUI window activated: {window.Title}");
         }
     }
-    private static bool IsWindowOpen(Window window)
+    private bool IsWindowOpen(Window window)
     {
+        if (!_openWindows.Contains(window))
+            return false;
 
         IntPtr hwnd = WindowNative.GetWindowHandle(window);
-        WindowId id = Win32Interop.GetWindowIdFromWindow(hwnd);
-        AppWindow appWindow = AppWindow.GetFromWindowId(id);
-
-        if(appWindow == null)
-        {
+        if (hwnd == IntPtr.Zero)
             return false;
-        }
-        var presenter = appWindow.Presenter as OverlappedPresenter;
-        if (presenter != null)
-        {
-            
-            switch (presenter.State)
-            {
-                case OverlappedPresenterState.Maximized:
-                    return true;
 
-                case OverlappedPresenterState.Minimized:
-                    return false;
-                case OverlappedPresenterState.Restored:
-                    return true;
-                default:
-                    break;
-            }
-        }
-        return false;
+        WindowId id = Win32Interop.GetWindowIdFromWindow(hwnd);
+        return AppWindow.GetFromWindowId(id) is not null;
     }
 
     public T? GetWindow<T>() where T : Window

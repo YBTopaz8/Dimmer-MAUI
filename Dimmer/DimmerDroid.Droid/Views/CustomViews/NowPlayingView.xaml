@@ -569,7 +569,7 @@
                             </dx:DXStackLayout>
 
                             <!--  🔥 REAL-TIME PITCH & SPEED SLIDERS  -->
-                            <dx:DXStackLayout ItemSpacing="6">
+                            <dx:DXStackLayout ItemSpacing="6" IsVisible="False">
                                 <Grid ColumnDefinitions="*,Auto">
                                     <Label
                                         Grid.Column="0"
@@ -629,9 +629,58 @@
                                     </dx:DXStackLayout>
                                 </dx:DXBorder>
                             </dx:DXStackLayout>
+                            <!--  Studio Polish (SmartMaster & Compressor)  -->
+                            <VerticalStackLayout Spacing="6">
+                                <Label Style="{StaticResource SectionHeader}" Text="STUDIO HARDWARE EMULATION" />
+                                <dx:DXBorder
+           Padding="14"
+           BackgroundColor="{AppThemeBinding Light=White,
+                                             Dark=#1B1B28}"
+           BorderColor="{AppThemeBinding Light=#E0E0E0,
+                                         Dark=#262636}"
+           BorderThickness="1"
+           CornerRadius="16">
+                                    <Grid
+               ColumnDefinitions="*,Auto"
+               RowDefinitions="Auto,Auto"
+               RowSpacing="14">
+                                        <VerticalStackLayout Grid.Row="0" Grid.Column="0">
+                                            <Label
+                       FontAttributes="Bold"
+                       FontSize="14"
+                       Text="Smart Master (Limiter / Hi-Fi)" />
+                                            <Label
+                       FontSize="11"
+                       Opacity="0.6"
+                       Text="Maximizes loudness without distortion" />
+                                        </VerticalStackLayout>
+                                        <dx:DXSwitch
+                   Grid.Row="0"
+                   Grid.Column="1"
+                   CheckedThumbColor="DarkSlateBlue"
+                   IsChecked="{Binding IsSmartMasterEnabled}" />
+
+                                        <VerticalStackLayout Grid.Row="1" Grid.Column="0">
+                                            <Label
+                       FontAttributes="Bold"
+                       FontSize="14"
+                       Text="Vocal Compressor" />
+                                            <Label
+                       FontSize="11"
+                       Opacity="0.6"
+                       Text="Smooths out sudden spikes and dips" />
+                                        </VerticalStackLayout>
+                                        <dx:DXSwitch
+                   Grid.Row="1"
+                   Grid.Column="1"
+                   CheckedThumbColor="DarkSlateBlue"
+                   IsChecked="{Binding IsCompressorEnabled}" />
+                                    </Grid>
+                                </dx:DXBorder>
+                            </VerticalStackLayout>
 
                             <!--  🔁 A-B REPEAT (LOOP SECTIONS)  -->
-                            <dx:DXStackLayout ItemSpacing="6">
+                            <dx:DXStackLayout ItemSpacing="6" IsVisible="False">
                                 <Label Style="{StaticResource SectionHeader}" Text="A-B SECTION LOOP" />
                                 <dx:DXBorder
                                     Padding="14"
@@ -789,56 +838,7 @@
                     <dx:DXScrollView IsScrollBarVisible="False">
                         <VerticalStackLayout Padding="16" Spacing="16">
 
-                            <!--  Studio Polish (SmartMaster & Compressor)  -->
-                            <VerticalStackLayout Spacing="6">
-                                <Label Style="{StaticResource SectionHeader}" Text="STUDIO HARDWARE EMULATION" />
-                                <dx:DXBorder
-                                    Padding="14"
-                                    BackgroundColor="{AppThemeBinding Light=White,
-                                                                      Dark=#1B1B28}"
-                                    BorderColor="{AppThemeBinding Light=#E0E0E0,
-                                                                  Dark=#262636}"
-                                    BorderThickness="1"
-                                    CornerRadius="16">
-                                    <Grid
-                                        ColumnDefinitions="*,Auto"
-                                        RowDefinitions="Auto,Auto"
-                                        RowSpacing="14">
-                                        <VerticalStackLayout Grid.Row="0" Grid.Column="0">
-                                            <Label
-                                                FontAttributes="Bold"
-                                                FontSize="14"
-                                                Text="Smart Master (Limiter / Hi-Fi)" />
-                                            <Label
-                                                FontSize="11"
-                                                Opacity="0.6"
-                                                Text="Maximizes loudness without distortion" />
-                                        </VerticalStackLayout>
-                                        <dx:DXSwitch
-                                            Grid.Row="0"
-                                            Grid.Column="1"
-                                            CheckedThumbColor="DarkSlateBlue"
-                                            IsChecked="{Binding IsSmartMasterEnabled}" />
-
-                                        <VerticalStackLayout Grid.Row="1" Grid.Column="0">
-                                            <Label
-                                                FontAttributes="Bold"
-                                                FontSize="14"
-                                                Text="Vocal Compressor" />
-                                            <Label
-                                                FontSize="11"
-                                                Opacity="0.6"
-                                                Text="Smooths out sudden spikes and dips" />
-                                        </VerticalStackLayout>
-                                        <dx:DXSwitch
-                                            Grid.Row="1"
-                                            Grid.Column="1"
-                                            CheckedThumbColor="DarkSlateBlue"
-                                            IsChecked="{Binding IsCompressorEnabled}" />
-                                    </Grid>
-                                </dx:DXBorder>
-                            </VerticalStackLayout>
-
+                         
                             <!--  🌧️ AMBIENCE LOADER (Rain, Vinyl, Cafe)  -->
                             <VerticalStackLayout Spacing="6">
                                 <Label Style="{StaticResource SectionHeader}" Text="AMBIENCE BACKGROUND LAYER" />

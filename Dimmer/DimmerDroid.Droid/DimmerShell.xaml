@@ -49,11 +49,7 @@
                 Route="DimmerHomeCenter" />
 
 
-            <ShellContent
-                Title="LastFM"
-                ContentTemplate="{DataTemplate lastFMPages:LastFMHomePage}"
-                Icon="lastfmsmoll.png"
-                Route="LastFMHomePage" />
+      
 
             <ShellContent
                 Title="Dimmer Toolkit"
@@ -67,11 +63,8 @@
                 Route="DimmerStats" />
 
         </Tab>
-        <ShellContent
-            Title="LastFM"
-            ContentTemplate="{DataTemplate lastFMPages:LastFMHomePage}"
-            Icon="lastfm.png"
-            Route="LastFMHomePage" />
+      
+        
         <Tab Title="Settings" Icon="settings.png">
 
 

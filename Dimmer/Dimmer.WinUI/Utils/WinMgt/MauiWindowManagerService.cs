@@ -208,7 +208,7 @@ internal partial class MauiWindowManagerService : IMauiWindowManagerService
         if (sender is MWindow closedWindow)
         {
             UntrackWindow(closedWindow);
-            Debug.WriteLine($"Native WinUI window closed and untracked: {closedWindow.Title}");
+            Debug.WriteLine($"MAUI - Native WinUI window closed and untracked: {closedWindow.Title}");
         }
     }
 
@@ -300,7 +300,7 @@ internal partial class MauiWindowManagerService : IMauiWindowManagerService
     public void CloseAllWindows()
     {
 
-        foreach (var window in _openWindows)
+        foreach (var window in _openWindows.ToList())
         {
             CloseWindow(window);
 
