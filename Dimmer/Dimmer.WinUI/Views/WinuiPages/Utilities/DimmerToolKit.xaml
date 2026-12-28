@@ -63,14 +63,11 @@
                 <Button
                     VerticalAlignment="Center"
                     Command="{x:Bind MyViewModel.ApplyDuplicateActionsCommand}"
-                    Content="Apply Action"
-                    />
+                                  />
 
             </StackPanel>
         </StackPanel>
-        <Grid Grid.Row="1" Visibility="{x:Bind MyViewModel.IsDuplicateFound, Converter={StaticResource InvBoolToVis}, Mode=OneWay}">
-            <dev:ProgressRing IsActive="True" />
-        </Grid>
+        
 
         <ScrollViewer Grid.Row="1">
             <ItemsRepeater ItemsSource="{x:Bind MyViewModel.DuplicateSets}">

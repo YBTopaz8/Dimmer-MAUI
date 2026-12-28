@@ -1,4 +1,7 @@
+
+global using Dimmer.Utils.AppLogUtils;
 using Android.Runtime;
+
 //using Debug =System.Diagnostics.Debug;
 using Application = Android.App.Application;
 using Environment = System.Environment;
@@ -18,11 +21,8 @@ public partial class MainApplication : MauiApplication
         Console.WriteLine("Dimmer Android :D");
 
 
-        //RegisterActivityLifecycleCallbacks(this);
-        AppDomain.CurrentDomain.FirstChanceException += CurrentDomain_FirstChanceException;
-
         AppDomain.CurrentDomain.UnhandledException += OnUnhandledException;
-        Android.Runtime.AndroidEnvironment.UnhandledExceptionRaiser += OnAndroidUnhandledExceptionRaiser;
+        AndroidEnvironment.UnhandledExceptionRaiser += OnAndroidUnhandledExceptionRaiser;
         TaskScheduler.UnobservedTaskException += OnUnobservedTaskException;
     }
 
@@ -32,37 +32,32 @@ public partial class MainApplication : MauiApplication
 
     private static void OnUnobservedTaskException(object? sender, UnobservedTaskExceptionEventArgs e)
     {
-        Debug.WriteLine($"UNOBSERVED TASK EXCEPTION (Android): {e.Exception}");
-
-        var errorHandler = ServiceProvider?.GetService<IErrorHandler>();
-        errorHandler?.HandleError(e.Exception);
+        AppLogService.LogException(e.Exception, AppLogLevel.Error, source: "UnobservedTask");
         e.SetObserved();
     }
 
     private static void OnAndroidUnhandledExceptionRaiser(object? sender, RaiseThrowableEventArgs e)
     {
-        Debug.WriteLine($"ANDROID UNHANDLED EXCEPTION: {e.Exception}");
-        var errorHandler = ServiceProvider?.GetService<IErrorHandler>();
-        errorHandler?.HandleError(e.Exception);
-        e.Handled = true; // Prevent the application from crashing
+        AppLogService.LogException(e.Exception, AppLogLevel.Fatal, source: "AndroidUnhandled", isTerminating: true);
     }
 
     private static void OnUnhandledException(object sender, UnhandledExceptionEventArgs e)
     {
-        if(ServiceProvider == null)
+        if (e.ExceptionObject is Exception ex)
         {
-            Console.WriteLine(
-                $"Cannot log to IErrorHandler: ServiceProvider is null." +
-                    $"{e.IsTerminating} | {e.ExceptionObject?.GetType()}" +
-                    $"|");
-            return;
+            AppLogService.LogException(
+                ex,
+                level: e.IsTerminating ? AppLogLevel.Fatal : AppLogLevel.Error,
+                source: "AppDomainUnhandled",
+                isTerminating: e.IsTerminating);
         }
-        Debug.WriteLine($"GLOBAL UNHANDLED EXCEPTION (Android): {e.ExceptionObject}");
-        var errorHandler = ServiceProvider?.GetService<IErrorHandler>();
-        errorHandler?.HandleError((Exception)e.ExceptionObject);
-        // On Android, unhandled exceptions in the main thread might still cause a crash.
-        // The AndroidEnvironment.UnhandledExceptionRaiser is generally more effective for preventing crashes.
-        // However, we still log here for completeness.
+        else
+        {
+            AppLogService.Log(
+                AppLogLevel.Fatal,
+                "AppDomainUnhandled",
+                $"Non-CLR unhandled exception: {e.ExceptionObject}");
+        }
     }
 
 

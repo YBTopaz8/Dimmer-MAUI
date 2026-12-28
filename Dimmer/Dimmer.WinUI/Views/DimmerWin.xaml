@@ -374,13 +374,7 @@
                     </StackPanel>
                 </StackPanel>
 
-                <StackPanel
-                    Grid.Column="1"
-                    HorizontalAlignment="Left"
-                    devWin:Growl.GrowlEnterTransition="EntranceThemeTransition"
-                    devWin:Growl.GrowlExitTransition="EntranceThemeTransition"
-                    devWin:Growl.GrowlParent="True"
-                    devWin:Growl.Token="BottomCurrentPlayingSongPanel" />
+                
             </Grid>
 
             <Frame

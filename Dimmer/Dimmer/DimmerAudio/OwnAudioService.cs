@@ -313,20 +313,64 @@ public partial class OwnAudioService : IDimmerAudioService
         return true;
     }
 
+    private CancellationTokenSource? _loadCts;
+    private readonly object _loadCtsLock = new();
+
+    private CancellationToken ResetLoadToken()
+    {
+        lock (_loadCtsLock)
+        {
+            _loadCts?.Cancel();
+            _loadCts?.Dispose();
+            _loadCts = new CancellationTokenSource();
+            return _loadCts.Token;
+        }
+    }
+
     // ==========================================================
     // CORE PLAYBACK
     // ==========================================================
     public async Task InitializeAsync(SongModelView songModel, double pos)
     {
         ArgumentNullException.ThrowIfNull(songModel);
-        if (!await _transportLock.WaitAsync(TimeSpan.FromSeconds(2)))
+
+        // 1. Cancel any in-flight .opus decode BEFORE waiting on _transportLock!
+        var loadCt = ResetLoadToken();
+
+        string playablePath = songModel.FilePath;
+        if (Path.GetExtension(playablePath).Equals(".opus", StringComparison.OrdinalIgnoreCase))
+        {
+            _playbackState.OnNext(DimmerPlaybackState.Opening);
+            _currentSong.OnNext(songModel);
+
+            try
+            {
+                playablePath = await OpusCacheDecoder.GetOrDecodeWavAsync(playablePath, loadCt);
+            }
+            catch (OperationCanceledException)
+            {
+                // User skipped to another song mid-decode — exit silently!
+                return;
+            }
+            catch (Exception ex)
+            {
+                _playbackState.OnNext(DimmerPlaybackState.None);
+                _errors.OnNext(ex);
+                return;
+            }
+        }
+
+        if (!await _transportLock.WaitAsync(TimeSpan.FromSeconds(2), loadCt))
         {
             Debug.WriteLine("Engine is hung! at InitializeAsync");
             return;
         }
+
         try
         {
-            
+            if (loadCt.IsCancellationRequested)
+                return;
+
             _playbackState.OnNext(DimmerPlaybackState.Opening);
             _currentSong.OnNext(songModel);
 
@@ -349,7 +393,7 @@ public partial class OwnAudioService : IDimmerAudioService
 
             if (OwnaudioNet.Engine is null)
             {
-                // ✨ LENIENT / HEADLESS MODE ✨
+                
                 Debug.WriteLine("[OwnAudioService] Audio Engine unavailable. Simulating Headless Playback.");
                 _lastEnginePos = pos;
                 _lastEnginePosAt = _watch.Elapsed.TotalSeconds;
@@ -364,9 +408,18 @@ public partial class OwnAudioService : IDimmerAudioService
             int sr = OwnaudioNet.Engine!.Config.SampleRate;
             int ch = OwnaudioNet.Engine!.Config.Channels;
 
-            _mainSource = new FileSource(songModel.FilePath, targetSampleRate: sr, targetChannels: ch);
-            _mainSource.SetPitchSmooth(_currentPitchSemitones);
-            _mainSource.SetTempoSmooth(_currentTempoRatio);
+            var source = TryCreateFileSource(songModel.FilePath, sr, ch);
+            if (source is null)
+            {
+                _currentPosition.OnNext(0);
+                _duration.OnNext(0);
+                _playbackState.OnNext(DimmerPlaybackState.None); // Don't leave it stuck in Opening!
+                return;
+            }
+
+            _mainSource = source;
+            _mainSource.SetPitchSmooth(_pitch.Value);
+            _mainSource.SetTempoSmooth(_speed.Value); 
 
             _duration.OnNext(_mainSource.Duration);
 
@@ -378,8 +431,43 @@ public partial class OwnAudioService : IDimmerAudioService
 
             _playbackState.OnNext(DimmerPlaybackState.Playing);
         }
-        catch (Exception ex) { _errors.OnNext(ex); }
+        catch (OperationCanceledException) { }
+        catch (Exception ex) {
+            _playbackState.OnNext(DimmerPlaybackState.None);
+            _errors.OnNext(ex); }
         finally { _transportLock.Release(); }
+    }
+
+    private static readonly HashSet<string> SupportedOwnAudioExtensions = new(StringComparer.OrdinalIgnoreCase)
+{
+    ".mp3", ".flac", ".wav", ".ogg", ".oga", ".aac", ".m4a", ".mp4", ".aiff", ".aif",".opus"
+};
+
+    private FileSource? TryCreateFileSource(string? filePath, int sampleRate, int channels)
+    {
+        if (string.IsNullOrWhiteSpace(filePath) || !File.Exists(filePath))
+        {
+            _errors.OnNext(new FileNotFoundException("Audio file not found.", filePath));
+            return null;
+        }
+
+        var ext = Path.GetExtension(filePath);
+        if (!SupportedOwnAudioExtensions.Contains(ext))
+        {
+            _errors.OnNext(new NotSupportedException(
+                $"Format '{ext}' is not supported by the OwnAudio engine ({Path.GetFileName(filePath)})."));
+            return null;
+        }
+
+        try
+        {
+            return new FileSource(filePath, targetSampleRate: sampleRate, targetChannels: channels);
+        }
+        catch (Exception ex)
+        {
+            _errors.OnNext(ex);
+            return null;
+        }
     }
 
     public async Task PlayAsync(double pos = -1)
@@ -485,7 +573,7 @@ public partial class OwnAudioService : IDimmerAudioService
         var mixer = _mixer;
         var source = _mainSource;
 
-        if (_mixer == null || source == null || _mainSource == null || _mainSource.IsEndOfStream) return;
+        if (mixer == null || source == null || _mainSource == null || _mainSource.IsEndOfStream) return;
 
         // 1. Update Position
         double enginePos = source.Position;
@@ -529,8 +617,9 @@ public partial class OwnAudioService : IDimmerAudioService
 
 
         // 2. Update VU Meters (Only push if changed by 0.5dB to save UI layout passes)
-        double leftDb = ToDbFs(_mixer.LeftPeak);
-        double rightDb = ToDbFs(_mixer.RightPeak);
+        double leftDb = ToDbFs(mixer.LeftPeak);
+        double rightDb = ToDbFs(mixer.RightPeak);
+
         var currentPeaks = _peakLevels.Value;
 
         if (Math.Abs(leftDb - currentPeaks.Left) >= 0.5 || Math.Abs(rightDb - currentPeaks.Right) >= 0.5)
@@ -555,17 +644,25 @@ public partial class OwnAudioService : IDimmerAudioService
         return _currentDevice.Value;
     }
 
-    public async Task SendNextSong(SongModelView nextSong)
+    public Task SendNextSong(SongModelView nextSong)
     {
-        // Pre-load the upcoming track while the current one is still playing
-        int sr = OwnaudioNet.Engine!.Config.SampleRate;
-        int ch = OwnaudioNet.Engine!.Config.Channels;
+        if (OwnaudioNet.Engine is null) return Task.CompletedTask;
 
-        _secondarySource = new FileSource(nextSong.FilePath, targetSampleRate: sr, targetChannels: ch);
+        int sr = OwnaudioNet.Engine.Config.SampleRate;
+        int ch = OwnaudioNet.Engine.Config.Channels;
 
-        // Add it to the mixer PREPARED, but DO NOT start it yet.
-        // The engine holds it in memory, fully decoded and ready to fire.
+        var nextSource = TryCreateFileSource(nextSong.FilePath, sr, ch);
+        if (nextSource is null) return Task.CompletedTask;
+
+        if (_secondarySource != null)
+        {
+            _mixer?.RemoveSource(_secondarySource.Id);
+            SafeDisposeSource(_secondarySource);
+        }
+
+        _secondarySource = nextSource;
         _mixer?.AddSourcePrepared(_secondarySource);
+        return Task.CompletedTask;
     }
     public void StartVisualizer(int fftSize = 2048)
     {
@@ -847,8 +944,8 @@ public partial class OwnAudioService : IDimmerAudioService
     }
     public void MuteDevice(bool mute)
     {
-        
-        _mixer!.MasterVolume = mute ? 0.0f : (float)_volume.Value;
+        if (_mixer is not null)
+            _mixer.MasterVolume = mute ? 0.0f : (float)(_volume.Value * _duckingMultiplier);
     }
     public async Task InitializeDjModeAsync(SongModelView trackA, SongModelView trackB)
     {

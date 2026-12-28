@@ -57,13 +57,19 @@ public partial class HomePage : ContentPage
         base.OnDisappearing();
     }
 
-    protected override void OnAppearing()
+    protected async override void OnAppearing()
     {
         base.OnAppearing();
         compDisp = new();
 
+        Utils.AppLogUtils.AppLogServiceEntryModel? appLogEntry = AppLogService.ConsumeLastCrashFlag();
 
+        if (appLogEntry is not null)
+        {
 
+            await Shell.Current.DisplayAlertAsync(appLogEntry.Level.ToString(), $"Last Crash Log:\n Message: {appLogEntry.Message}\n StackTrace: {appLogEntry.StackTrace}\n" +
+                $"TimeStamp: {appLogEntry.Timestamp} \n {appLogEntry.ExceptionType} \n Level:{appLogEntry.Level}\n Is Terminating: {appLogEntry.IsTerminating}\n Source{appLogEntry.Source}", "OK");
+        }
 
 
     }

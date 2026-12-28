@@ -591,16 +591,8 @@
                             </mdc:ContextMenu.Menu>
                         </Label>
 
-                        <Label
-                            mdc:ContextMenu.Trigger="Click"
-                            HorizontalOptions="Center"
-                            Text="Test">
-                            <mdc:ContextMenu.Menu>
-                                <mdc:ContextMenu Placement="Up">
-                                    <mdc:MenuItem Text="ss" />
-                                </mdc:ContextMenu>
-                            </mdc:ContextMenu.Menu>
-                        </Label>
+                       
+                         
                         <mdc:ComboBox
                             ActiveIndicatorColor="Black"
                             BackgroundColor="Grey"

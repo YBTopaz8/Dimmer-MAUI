@@ -61,9 +61,9 @@ public partial class SettingsPage : ContentPage
         if (MyViewModel is null) return;
 
 
-            MyLastFMViewModel.LastFMName = LastFMUname.Text;
+            //MyLastFMViewModel.LastFMName = LastFMUname.Text;
         //LoginLastFMBtn.IsEnabled = false;
-        MyLastFMViewModel?.LoginToLastfmCommand.Execute(null);
+        //MyLastFMViewModel?.LoginToLastfmCommand.Execute(null);
 
     }
 

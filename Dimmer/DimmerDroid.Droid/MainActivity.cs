@@ -101,11 +101,14 @@ public partial class MainActivity : MauiAppCompatActivity
                 var newFile = pickedDir.CreateFile(mimeType, fileName);
                 if (newFile == null) return false;
 
-                using var outStream = context.ContentResolver?.OpenOutputStream(newFile.Uri);
-                if (outStream == null) return false;
+                if (newFile.Uri is not null)
+                {
+                    using var outStream = context.ContentResolver?.OpenOutputStream(newFile.Uri);
+                    if (outStream == null) return false;
 
-                sourceStream.CopyTo(outStream);
-                outStream.Flush();
+                    sourceStream.CopyTo(outStream);
+                    outStream.Flush();
+                }
                 return true;
             }
 

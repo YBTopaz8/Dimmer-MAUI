@@ -93,7 +93,7 @@
 		  <Page Remove="Views\CustomViews\MauiViews\SyncLyricsPopUpViewWindow.xaml" />
 		  <Page Remove="Views\MAUIPages\HomePage.xaml" />
 		</ItemGroup>
-		<PropertyGroup Condition="'$(TargetFramework)'=='net10.0-windows10.0.19041.0'">
+		<PropertyGroup Condition="'$(TargetFramework)'=='windows'">
 			<DefineConstants>WINDOWS</DefineConstants>
 		</PropertyGroup>
 
@@ -105,28 +105,28 @@
 		
 		<ItemGroup>
 			
-			<PackageReference Include="DevWinUI" Version="10.9.1" />
+			<PackageReference Include="DevWinUI" Version="12.0.1" />
 			
-			<PackageReference Include="LiveChartsCore.SkiaSharpView.WinUI" Version="2.0.5" />
+			<PackageReference Include="LiveChartsCore.SkiaSharpView.WinUI" Version="2.2.0" />
 
-			<PackageReference Include="Microsoft.Maui.Controls" Version="10.0.120" />
-			<PackageReference Include="Microsoft.Extensions.Logging.Debug" Version="10.0.14" />
+			<PackageReference Include="Microsoft.Maui.Controls" Version="11.0.20" />
+			<PackageReference Include="Microsoft.Extensions.Logging.Debug" Version="11.0.1" />
 
 			<!--<PackageReference Include="DevWinUI" Version="10.4.2" />
 			<PackageReference Include="DevWinUI.ContextMenu" Version="10.0.0" />-->
 			
 			<!--<PackageReference Include="DevWinUI.SourceGenerator" Version="10.2.0" />-->
-			<PackageReference Include="CommunityToolkit.WinUI.Animations" Version="8.2.251219" />
-			<PackageReference Include="CommunityToolkit.WinUI.Extensions" Version="8.2.251219" />
-			<PackageReference Include="CommunityToolkit.WinUI.Helpers" Version="8.2.251219" />
+			<PackageReference Include="CommunityToolkit.WinUI.Animations" Version="8.3.261208" />
+			<PackageReference Include="CommunityToolkit.WinUI.Extensions" Version="8.3.261208" />
+			<PackageReference Include="CommunityToolkit.WinUI.Helpers" Version="8.3.261208" />
 			<!--<PackageReference Include="Microsoft.WindowsAppSDK.Base" Version="1.8.251216001" />-->
 			<!--<PackageReference Include="Microsoft.WindowsAppSDK.Base" Version="2.0.4" />-->
 			<PackageReference Include="CommunityToolkit.WinUI.UI.Controls.DataGrid" Version="7.1.2" />
-			<PackageReference Include="Microsoft.WindowsAppSDK.InteractiveExperiences" Version="2.6.5" />
-			<PackageReference Include="Microsoft.WindowsAppSDK.WinUI" Version="2.6.5" />
-			<PackageReference Include="SkiaSharp.HarfBuzz" Version="4.154.0" />
-			<PackageReference Include="WinUI.TableView" Version="1.5.1" />
-			<PackageReference Include="Microsoft.WindowsAppSDK.Foundation" Version="2.6.5" />
+			<PackageReference Include="Microsoft.WindowsAppSDK.InteractiveExperiences" Version="2.7.2" />
+			<PackageReference Include="Microsoft.WindowsAppSDK.WinUI" Version="2.7.2" />
+			<PackageReference Include="SkiaSharp.HarfBuzz" Version="4.159.0" />
+			<PackageReference Include="WinUI.TableView" Version="1.5.2" />
+			<PackageReference Include="Microsoft.WindowsAppSDK.Foundation" Version="2.7.2" />
 			
 			<!--<PackageReference Include="Microsoft.WindowsAppSDK.Base" Version="2.0.4" />-->
 		</ItemGroup>

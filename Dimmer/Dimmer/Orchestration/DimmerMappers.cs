@@ -15,7 +15,7 @@ public static class DimmerMappers
     {
         if (src is null) return null;
 
-        var dest = new AppLogEntryView
+        AppLogEntryView? dest = new AppLogEntryView
         {
             Category = src.Category,
             ContextData = src.ContextData,
