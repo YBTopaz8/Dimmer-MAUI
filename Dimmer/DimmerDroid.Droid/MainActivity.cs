@@ -1,3 +1,4 @@
+using AndroidX.Activity;
 using AndroidX.Media3.Extractor.Metadata.Id3;
 using Dimmer.Interfaces.Services.Interfaces.FileProcessing.FileProcessorUtils;
 using Dimmer.NativeServices;
@@ -48,13 +49,20 @@ public partial class MainActivity : MauiAppCompatActivity
             AudioStoragePermissionGranted?.Invoke();
         }
     }
+    //private AppBackPressedCallback? _backCallback;
     protected override void OnCreate(Bundle? savedInstanceState)
     {
         base.OnCreate(savedInstanceState);
 
+
+        _backCallback = new AppBackPressedCallback(this);
+        OnBackPressedDispatcher.AddCallback(this, _backCallback);
+
         Dimmer.Utils.UiThreads.InitializeMainHandler();
         ProcessIntent(Intent);
-        SetupBackNavigation();
+
+
+        //SetupBackNavigation();
 
         // 1. Single unified permissions check
         if (!AndroidPermissionsService.HasAllPermissions())
@@ -70,7 +78,7 @@ public partial class MainActivity : MauiAppCompatActivity
             SetupService();
         });
 
-        ThreadPool.SetMinThreads(4, 4);
+        
         ConfigureJsonOptions();
         TaggingUtils.PlatformSpecificStreamCopier = (treeUriString, fileName, sourceFilePath) =>
         {
@@ -220,8 +228,8 @@ public partial class MainActivity : MauiAppCompatActivity
 
                 RxSchedulers.UI.ScheduleTo(() =>
                 {
-                    Intent mainActivityIntent = new Intent(this, typeof(MainActivity)); // <<< YOUR MAIN ACTIVITY
-                    mainActivityIntent.AddFlags(ActivityFlags.NewTask | ActivityFlags.ClearTop);
+                    Intent mainActivityIntent = new Intent(this, typeof(MainActivity));
+                    mainActivityIntent.AddFlags(Android.Content.ActivityFlags.NewTask | Android.Content.ActivityFlags.ClearTop);
                     try
                     {
                         StartActivity(mainActivityIntent);
@@ -309,7 +317,7 @@ public partial class MainActivity : MauiAppCompatActivity
             }
             new MaterialAlertDialogBuilder(this)?
                                     .SetTitle("Exit Dimmer")?
-                                    .SetMessage("Close Application?")
+                                    .SetMessage("Close Application?")?
                                     .SetNeutralButton("Minimize App",handler:
                                     async(s,e)=>
                                     {
@@ -431,6 +439,9 @@ public partial class MainActivity : MauiAppCompatActivity
 
         Debug.WriteLine(mode);
     }
+
+    
+
     sealed class BackInvokedCallback : Java.Lang.Object, IOnBackInvokedCallback
     {
         private readonly Action _action;
@@ -444,6 +455,137 @@ public partial class MainActivity : MauiAppCompatActivity
         }
 
 
+    }
+
+
+    private AppBackPressedCallback? _backCallback;
+
+    
+    private sealed class AppBackPressedCallback : OnBackPressedCallback
+    {
+        private readonly MainActivity _activity;
+
+        public AppBackPressedCallback(MainActivity activity) : base(enabled: true)
+        {
+            _activity = activity;
+        }
+
+        public override void HandleOnBackPressed()
+        {
+            try
+            {
+                var vm = _activity.MyViewModel ??=
+                    IPlatformApplication.Current?.Services.GetService<BaseViewModelAnd>();
+
+                var currentPage = Shell.Current?.CurrentPage;
+                if (vm is null || currentPage is null)
+                {
+                    PassThroughToSystem();
+                    return;
+                }
+
+                // 1. Bottom sheet open -> close it (don't just bare `return;`!)
+                if (vm.IsNowPlayingBtmSheetOpened)
+                {
+                    // Call your close/dismiss method here:
+                    // vm.CloseNowPlayingSheet();
+                    vm.IsNowPlayingBtmSheetOpened = false;
+                    return;
+                }
+
+                // 2. HomePage logic
+                if (currentPage is HomePage hPage)
+                {
+                    if (vm.HomePageIndex != 0)
+                    {
+                        vm.HomePageIndex = 0;
+                        return;
+                    }
+
+                    if (hPage.BtmBarMainExpander?.IsExpanded == true)
+                    {
+                        if (hPage.SelectedSongAlbumExp?.IsExpanded == true)
+                        {
+                            hPage.SelectedSongAlbumExp.IsExpanded = false;
+                            return;
+                        }
+
+                        hPage.BtmBarMainExpander.Commands.Collapse.Execute(null);
+                        return;
+                    }
+
+                    new MaterialAlertDialogBuilder(_activity)?
+                        .SetTitle("Exit Dimmer")?
+                        .SetMessage("Close Application?")?
+                        .SetNeutralButton("Minimize App", async (_, _) =>
+                        {
+                            await vm.OnAppClosingAsync();
+                            _activity.MoveTaskToBack(true);
+                        })
+                        .SetPositiveButton("Exit", async (_, _) =>
+                        {
+                            await vm.OnAppClosingAsync();
+                            _activity.FinishAffinity();
+                        })
+                        .SetNegativeButton("Cancel", (_, _) => { })
+                        .Show();
+
+                    return;
+                }
+
+                // 3. Top-level pages -> confirm return to HomePage
+                if (currentPage is AllArtistsPage or LastFMHomePage or SettingsPage)
+                {
+                    new MaterialAlertDialogBuilder(_activity)?
+                        .SetTitle("Confirm Action")?
+                        .SetMessage("Return to Home Page?")?
+                        .SetPositiveButton("Confirm", async (_, _) =>
+                        {
+                            await Shell.Current!.GoToAsync("//HomePage");
+                        })
+                        .SetNegativeButton("Cancel", (_, _) => { })
+                        .Show();
+
+                    return; // <-- FIXED: your old code missed `return;` here!
+                }
+
+                // 4. Everything else -> pop modal or Shell route safely
+                if (currentPage.Navigation.ModalStack.Count > 0)
+                {
+                    MainThread.BeginInvokeOnMainThread(async () =>
+                        await currentPage.Navigation.PopModalAsync(true));
+                    return;
+                }
+
+                if (Shell.Current?.Navigation?.NavigationStack.Count > 1)
+                {
+                    MainThread.BeginInvokeOnMainThread(async () =>
+                        await Shell.Current.GoToAsync(".."));
+                    return;
+                }
+
+                PassThroughToSystem();
+            }
+            catch (Exception ex)
+            {
+                Debug.WriteLine($"[Back] Error handling back press: {ex}");
+                PassThroughToSystem();
+            }
+        }
+
+        private void PassThroughToSystem()
+        {
+            // Temporarily disable so AndroidX/OS performs default Back without recursing
+            Enabled = false;
+            try
+            {
+                _activity.OnBackPressedDispatcher.OnBackPressed();
+            }
+            finally
+            {
+                Enabled = true;
+            }
+        }
     }
 }
 

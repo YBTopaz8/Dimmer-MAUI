@@ -1,4 +1,5 @@
 ﻿using SkiaSharp;
+using System.Collections.Concurrent;
 
 namespace Dimmer.Utilities;
 public static class AppUtils
@@ -121,449 +122,562 @@ public static class UserFriendlyLogGenerator
 }
 
 
+public sealed record ImageThemePalette(
+    SKColor Dominant,
+    SKColor Vibrant,
+    SKColor DarkBackground,
+    SKColor LightBackground,
+    SKColor PrimaryText,
+    SKColor AccentText,
+    SKColor SecondaryAccent,
+    bool IsDarkDominant)
+{
+    public Color DominantMaui => Dominant.ToMauiColor();
+    public Color VibrantMaui => Vibrant.ToMauiColor();
+    public Color DarkBackgroundMaui => DarkBackground.ToMauiColor();
+    public Color PrimaryTextMaui => PrimaryText.ToMauiColor();
+    public Color AccentTextMaui => AccentText.ToMauiColor();
+    public Color SecondaryAccentMaui => SecondaryAccent.ToMauiColor();
+}
+
+public static class ColorExtensions
+{
+    public static Color ToMauiColor(this SKColor color, float? overrideAlpha = null)
+    {
+        float alpha = overrideAlpha ?? (color.Alpha / 255f);
+        return Color.FromRgba(color.Red / 255f, color.Green / 255f, color.Blue / 255f, alpha);
+    }
+
+    public static SKColor ToSKColor(this Color color) =>
+        new(
+            (byte)Math.Round(color.Red * 255),
+            (byte)Math.Round(color.Green * 255),
+            (byte)Math.Round(color.Blue * 255),
+            (byte)Math.Round(color.Alpha * 255));
+
+    public static SKColor WithAlphaByte(this SKColor color, byte alpha) =>
+        new(color.Red, color.Green, color.Blue, alpha);
+}
+
 public static class ImageFilterUtils
 {
-    /// <summary>
-    /// Extracts the most dominant, vibrant color from an image, suitable for UI accenting.
-    /// Ignores blacks, whites, and grays.
-    /// </summary>
-    /// <param name="defaultColor">A fallback color if no suitable color is found.</param>
-    /// <returns>The dominant SKColor.</returns>
-    public async static Task<SKColor?> GetSKDominantColorAsync(string coverfilePath, SKColor? defaultColor = null)
-    {  // --- Step 1: Validate the input ---
+    private static readonly ConcurrentDictionary<string, ImageThemePalette> _themeCache = new();
+
+    public static void ClearThemeCache() => _themeCache.Clear();
+
+    public static async Task<ImageThemePalette?> ExtractThemeAsync(
+        string? coverfilePath,
+        bool useDarkSurface = true,
+        double minAccentContrast = 4.5)
+    {
         if (string.IsNullOrWhiteSpace(coverfilePath) || !File.Exists(coverfilePath))
-        {
-            // Log an error or warning here if you want
             return null;
-        }
+
+        string cacheKey = $"{coverfilePath}|{File.GetLastWriteTimeUtc(coverfilePath).Ticks}|{useDarkSurface}|{minAccentContrast:F1}";
+        if (_themeCache.TryGetValue(cacheKey, out var cached))
+            return cached;
 
         try
         {
-            // --- Step 2: Read the file data asynchronously ---
             var imageData = await File.ReadAllBytesAsync(coverfilePath);
-            var palette = GetVibrantPalette(imageData, 1);
-            return palette.Count != 0 ? palette.First() : (defaultColor ?? SKColors.Gray);  
-       }
-        catch(Exception ex)
+            var palette = await Task.Run(() => ExtractThemeFromBytes(imageData, useDarkSurface, minAccentContrast));
+
+            if (palette is not null)
+            {
+                if (_themeCache.Count > 200) _themeCache.Clear();
+                _themeCache[cacheKey] = palette;
+            }
+
+            return palette;
+        }
+        catch (Exception ex)
         {
-            // --- Step 5: Handle potential errors gracefully ---
-            // This could happen if the file is not a valid image, is corrupted, etc.
-            Debug.WriteLine($"Error getting dominant color for {coverfilePath}: {ex.Message}");
-            return null; // Always return a fallback value on error.
-       }
-    
-    }
-    /// <summary>
-    /// Asynchronously extracts the dominant color from an image file.
-    /// This is the recommended version to avoid blocking the UI thread.
-    /// </summary>
-    /// <param name="coverfilePath">The full path to the image file.</param>
-    /// <returns>A MAUI Color object, or null if a color cannot be determined.</returns>
-    public static async Task<Color?> GetDominantMauiColorAsync(string coverfilePath, float opacity=0.7f)
-    {
-        // --- Step 1: Validate the input ---
-        if (string.IsNullOrWhiteSpace(coverfilePath) || !File.Exists(coverfilePath))
-        {
-            // Log an error or warning here if you want
+            Debug.WriteLine($"Error extracting theme for {coverfilePath}: {ex.Message}");
             return null;
         }
+    }
+
+    public static ImageThemePalette? ExtractThemeFromBytes(
+        byte[]? imageData,
+        bool useDarkSurface = true,
+        double minAccentContrast = 4.5)
+    {
+        if (imageData == null || imageData.Length == 0)
+            return null;
+
+        using var original = SKBitmap.Decode(imageData);
+        return ExtractThemeFromBitmap(original, useDarkSurface, minAccentContrast);
+    }
+
+    public static ImageThemePalette? ExtractThemeFromBitmap(
+        SKBitmap? bmp,
+        bool useDarkSurface = true,
+        double minAccentContrast = 4.5)
+    {
+        if (bmp == null)
+            return null;
+
+        using var small = bmp.Resize(new SKImageInfo(80, 80), SKSamplingOptions.Default);
+        if (small == null)
+            return null;
+
+        SKColor[] pixels = small.Pixels;
+        if (pixels.Length == 0)
+            return null;
+
+        var allBuckets = QuantizePixels(pixels, ignoreNeutrals: false);
+        var vibrantBuckets = QuantizePixels(pixels, ignoreNeutrals: true);
+
+        SKColor dominant = allBuckets.Count > 0 ? allBuckets[0] : SKColors.Gray;
+        SKColor vibrant = vibrantBuckets.Count > 0 ? vibrantBuckets[0] : dominant;
+
+        dominant.ToHsl(out float domH, out float domS, out _);
+        SKColor darkBg = SKColor.FromHsl(domH, Math.Min(domS, 45f), 14f);
+        SKColor lightBg = SKColor.FromHsl(domH, Math.Min(domS, 35f), 92f);
+
+        SKColor targetSurface = useDarkSurface ? darkBg : lightBg;
+        SKColor primaryText = GetBlackOrWhiteContrast(targetSurface);
+        SKColor accentText = GetAccentContrastingTextColor(
+            targetSurface,
+            vibrantBuckets.Count > 0 ? vibrantBuckets : allBuckets,
+            minAccentContrast);
+
+        SKColor secondary = vibrantBuckets.Count > 1
+            ? vibrantBuckets[1]
+            : ShiftHue(vibrant, 30f);
+
+        bool isDarkDominant = GetRelativeLuminance(dominant) <= 0.179;
+
+        return new ImageThemePalette(
+            dominant,
+            vibrant,
+            darkBg,
+            lightBg,
+            primaryText,
+            accentText,
+            secondary,
+            isDarkDominant);
+    }
+
+    public static async Task<SKColor?> GetSKDominantColorAsync(string? coverfilePath, SKColor? defaultColor = null)
+    {
+        if (string.IsNullOrWhiteSpace(coverfilePath) || !File.Exists(coverfilePath))
+            return null;
+
+        try
+        {
+            var theme = await ExtractThemeAsync(coverfilePath);
+            return theme?.Vibrant ?? (defaultColor ?? SKColors.Gray);
+        }
+        catch (Exception ex)
+        {
+            Debug.WriteLine($"Error getting dominant color for {coverfilePath}: {ex.Message}");
+            return null;
+        }
+    }
+
+    public static async Task<Color?> GetDominantMauiColorAsync(string? coverfilePath, float opacity = 0.7f)
+    {
+        if (string.IsNullOrWhiteSpace(coverfilePath) || !File.Exists(coverfilePath))
+            return null;
 
         try
         {
             var domCol = await GetSKDominantColorAsync(coverfilePath);
-
-
-            if (domCol is not null)
-            {
-
-                var mauiColor = Color.FromRgb(
-                    domCol.Value.Red,
-                    domCol.Value.Green,
-                    domCol.Value.Blue
-                ).WithAlpha(opacity);
-
-
-                return mauiColor; 
-            }
-
-
-            return null;
+            return domCol?.ToMauiColor(opacity);
         }
         catch (Exception ex)
         {
-            // --- Step 5: Handle potential errors gracefully ---
-            // This could happen if the file is not a valid image, is corrupted, etc.
-            Debug.WriteLine($"Error getting dominant color for {coverfilePath}: {ex.Message}");
-            return null; // Always return a fallback value on error.
+            Debug.WriteLine($"Error getting dominant MAUI color for {coverfilePath}: {ex.Message}");
+            return null;
         }
     }
-    /// <summary>
-    /// Extracts a palette of the most common vibrant colors from an image.
-    /// </summary>
-    /// <param name="imageData">The byte array of the image.</param>
-    /// <param name="paletteSize">The desired number of colors in the palette.</param>
-    /// <returns>A list of vibrant SKColors.</returns>
+
     public static List<SKColor> GetVibrantPalette(byte[]? imageData, int paletteSize = 5)
     {
         if (imageData == null || imageData.Length == 0)
-            return new List<SKColor>();
+            return [];
 
         try
         {
             using var original = SKBitmap.Decode(imageData);
             if (original == null)
-                return new List<SKColor>();
+                return [];
 
-            // Downscale for performance. 100x100 is plenty for color analysis.
-            var info = new SKImageInfo(100, 100);
-            
-            using var bitmap = original.Resize(info, SKSamplingOptions.Default);
+            using var bitmap = original.Resize(new SKImageInfo(80, 80), SKSamplingOptions.Default);
+            if (bitmap == null)
+                return [];
 
-            var colorCounts = new Dictionary<SKColor, int>();
-            var distinctColors = new Dictionary<uint, SKColor>();
-
-            for (int x = 0; x < bitmap.Width; x++)
-            {
-                for (int y = 0; y < bitmap.Height; y++)
-                {
-                    SKColor color = bitmap.GetPixel(x, y);
-
-                    // --- Filter out non-vibrant colors ---
-                    color.ToHsv(out _, out float saturation, out float value);
-                    if ((saturation < 0.05f && value > 0.95f) || value < 0.05f) // Ignore near-whites and near-blacks
-                    {
-                        continue;
-                    }
-
-                    int r = (color.Red >> 3) << 3;
-                    int g = (color.Green >> 3) << 3;
-                    int b = (color.Blue >> 3) << 3;
-
-                    // Create a unique key for this quantized color
-                    uint colorKey = (uint)((r << 16) | (g << 8) | b);
-
-                    colorCounts.TryGetValue(colorKey, out int currentCount);
-                    colorCounts[colorKey] = currentCount + 1;
-
-                    // Store the original average color for this quantized group
-                    if (!distinctColors.ContainsKey(colorKey))
-                    {
-                        distinctColors[colorKey] = new SKColor((byte)r, (byte)g, (byte)b);
-                    }
-                }
-            }
-
-            // Order by most frequent and take the top N.
-            return colorCounts.OrderByDescending(kvp => kvp.Value)
-                              .Select(kvp => kvp.Key)
-                              .Take(paletteSize)
-                              .ToList();
+            return QuantizePixels(bitmap.Pixels, ignoreNeutrals: true)
+                .Take(paletteSize)
+                .ToList();
         }
         catch (Exception ex)
         {
             Debug.WriteLine($"Error getting color palette: {ex.Message}");
-            return new List<SKColor>();
+            return [];
         }
     }
-    
-    public async static Task<byte[]?> ResizeImage(string coverfilePath, int maxDimension = 1400, int quality = 95)
+
+    public static async Task<byte[]?> ResizeImage(
+        string? coverfilePath,
+        int maxDimension = 1400,
+        int quality = 95,
+        SKEncodedImageFormat format = SKEncodedImageFormat.Jpeg)
     {
         if (string.IsNullOrWhiteSpace(coverfilePath) || !File.Exists(coverfilePath))
-        {
-            // Log an error or warning here if you want
             return null;
-        }
+
         try
         {
             var originalImageData = await File.ReadAllBytesAsync(coverfilePath);
-            if (originalImageData == null || originalImageData.Length == 0)
-            {
+            if (originalImageData.Length < 32 || !IsLikelyImageFormat(originalImageData))
                 return null;
-            }
-            if (originalImageData.Length < 32) // A very rough heuristic
-            {
-                Debug.WriteLine("Warning: Input image data is too short to be a valid image.");
-                return null;
-            }
-            if (!IsLikelyImageFormat(originalImageData))
-            {
-                Debug.WriteLine("Warning: Input image data does not appear to be a recognized image format.");
-                return null;
-            }
 
-            // Decode the original image data into a SkiaSharp bitmap
             using var originalBitmap = SKBitmap.Decode(originalImageData);
-
             if (originalBitmap == null)
-            {
-                // SkiaSharp couldn't decode the image.
                 return null;
-            }
 
-            // Figure out the new dimensions while preserving aspect ratio
+            if (Math.Max(originalBitmap.Width, originalBitmap.Height) <= maxDimension)
+                return originalImageData;
+
             int newWidth, newHeight;
             if (originalBitmap.Width > originalBitmap.Height)
             {
                 newWidth = maxDimension;
-                newHeight = (int)(originalBitmap.Height * ((float)maxDimension / originalBitmap.Width));
+                newHeight = Math.Max(1, (int)(originalBitmap.Height * ((float)maxDimension / originalBitmap.Width)));
             }
             else
             {
                 newHeight = maxDimension;
-                newWidth = (int)(originalBitmap.Width * ((float)maxDimension / originalBitmap.Height));
+                newWidth = Math.Max(1, (int)(originalBitmap.Width * ((float)maxDimension / originalBitmap.Height)));
             }
 
-            // Create the info for the new resized bitmap
-            var resizeInfo = new SKImageInfo(newWidth, newHeight);
-            SKSamplingOptions opt = SKSamplingOptions.Default;
-            // Resize the bitmap
-            using var resizedBitmap = originalBitmap.Resize(resizeInfo, opt);
+            using var resizedBitmap = originalBitmap.Resize(new SKImageInfo(newWidth, newHeight), SKSamplingOptions.Default);
+            if (resizedBitmap == null)
+                return null;
 
-            // Encode the resized bitmap into a JPEG stream
             using var image = SKImage.FromBitmap(resizedBitmap);
-            // Using JPEG with a quality setting is crucial for reducing file size
-            using var data = image.Encode(SKEncodedImageFormat.Png, quality);
+            using var data = image.Encode(format, quality);
 
-            return data.ToArray();
+            return data?.ToArray();
         }
         catch (Exception ex)
         {
-
-            Debug.WriteLine("error in decode img "+ex.Message);
-            return null; // Return null if any error occurs during processing
+            Debug.WriteLine($"Error resizing image {coverfilePath}: {ex.Message}");
+            return null;
         }
     }
+
     private static bool IsLikelyImageFormat(byte[] data)
     {
-        if (data.Length < 8) // Need at least a few bytes to check headers
-            return false;
+        if (data.Length < 12) return false;
 
-        // Common JPEG headers (StartAsync of Image marker)
-        if (data.Length >= 2 && data.Take(2).SequenceEqual(new byte[] { 0xFF, 0xD8 }))
-            return true;
-
-        // Common PNG headers
-        if (data.Length >= 8 && data.Take(8).SequenceEqual(new byte[] { 0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A }))
-            return true;
-
-        //// Common GIF headers
-        if (data.Length >= 6 && (data.Take(3).SequenceEqual(new byte[] { 0x47, 0x49, 0x46 }) || // GIF87a
-                                data.Take(3).SequenceEqual("GIF"u8.ToArray()))) // GIF89a
-            return true;
-
-        // Common BMP headers
-        if (data.Length >= 2 && data.Take(2).SequenceEqual(new byte[] { 0x42, 0x4D }))
-            return true;
-
-        // Add more checks for other formats if needed (e.g., WebP)
+        if (data[0] == 0xFF && data[1] == 0xD8) return true;
+        if (data[0] == 0x89 && data[1] == 0x50 && data[2] == 0x4E && data[3] == 0x47) return true;
+        if (data[0] == 'G' && data[1] == 'I' && data[2] == 'F') return true;
+        if (data[0] == 'B' && data[1] == 'M') return true;
+        if (data[0] == 'R' && data[1] == 'I' && data[2] == 'F' && data[3] == 'F' &&
+            data[8] == 'W' && data[9] == 'E' && data[10] == 'B' && data[11] == 'P') return true;
 
         return false;
     }
 
-  
-    /// <summary>
-    /// Calculates the perceived luminance of a color and returns a high-contrast
-    /// TEXT color (either black or white) suitable for placing on top of it.
-    /// </summary>
-    public static SKColor GetContrastingTextColor(SKBitmap bmp)
+    public static SKColor GetContrastingTextColor(SKBitmap? bmp, bool preferAccent = true)
     {
+        if (bmp == null)
+            return SKColors.White;
+
+        using var small = bmp.Resize(new SKImageInfo(80, 80), SKSamplingOptions.Default);
+        if (small == null)
+            return SKColors.White;
+
+        var pixels = small.Pixels;
+        if (pixels.Length == 0)
+            return SKColors.White;
+
         double sum = 0;
-        int count = bmp.Width * bmp.Height;
-
-        for (int y = 0; y < bmp.Height; y++)
+        long rSum = 0, gSum = 0, bSum = 0;
+        foreach (var c in pixels)
         {
-            for (int x = 0; x < bmp.Width; x++)
-            {
-                var c = bmp.GetPixel(x, y);
-                double r = Linearize(c.Red / 255.0);
-                double g = Linearize(c.Green / 255.0);
-                double b = Linearize(c.Blue / 255.0);
+            sum += GetRelativeLuminance(c);
+            rSum += c.Red;
+            gSum += c.Green;
+            bSum += c.Blue;
+        }
 
-                sum += 0.2126 * r + 0.7152 * g + 0.0722 * b;
+        double avLum = sum / pixels.Length;
+        SKColor blackOrWhite = avLum > 0.179 ? SKColors.Black : SKColors.White;
+
+        if (!preferAccent)
+            return blackOrWhite;
+
+        var avgBg = new SKColor(
+            (byte)(rSum / pixels.Length),
+            (byte)(gSum / pixels.Length),
+            (byte)(bSum / pixels.Length));
+
+        var vibrant = QuantizePixels(pixels, ignoreNeutrals: true);
+        return GetAccentContrastingTextColor(avgBg, vibrant);
+    }
+
+    public static SKColor GetContrastingTextColor(byte[]? imageBytes, bool preferAccent = true)
+    {
+        if (imageBytes == null || imageBytes.Length == 0)
+            return SKColors.White;
+
+        using var bmp = SKBitmap.Decode(imageBytes);
+        return GetContrastingTextColor(bmp, preferAccent);
+    }
+
+    public static SKColor GetContrastingTextColor(string? imagePath, bool preferAccent = true)
+    {
+        if (string.IsNullOrWhiteSpace(imagePath) || !File.Exists(imagePath))
+            return SKColors.White;
+
+        using var bmp = SKBitmap.Decode(imagePath);
+        return GetContrastingTextColor(bmp, preferAccent);
+    }
+
+    public static SKColor GetAccentContrastingTextColor(
+        SKColor background,
+        IReadOnlyList<SKColor> candidatePalette,
+        double minContrastRatio = 4.5)
+    {
+        SKColor fallback = GetBlackOrWhiteContrast(background);
+
+        if (candidatePalette == null || candidatePalette.Count == 0)
+            return fallback;
+
+        SKColor? bestNatural = null;
+        double bestNaturalScore = double.MinValue;
+
+        foreach (var color in candidatePalette)
+        {
+            color.ToHsl(out _, out float s, out _);
+            if (s < 15f) continue;
+
+            double cr = GetContrastRatio(color, background);
+            if (cr >= minContrastRatio)
+            {
+                double score = s * 1.5 + Math.Min(cr, 8.0) * 10.0;
+                if (score > bestNaturalScore)
+                {
+                    bestNaturalScore = score;
+                    bestNatural = color;
+                }
             }
         }
 
-        double avLum = sum / count;
-        return avLum > 0.179 ? SKColors.Black : SKColors.White;
-    }
-    public static SKColor GetContrastingTextColor(byte[]? imageBytes)
-    {
-        if (imageBytes == null)
-            return SKColors.White;
-        using var bmp = SKBitmap.Decode(imageBytes);
+        if (bestNatural.HasValue)
+            return bestNatural.Value;
 
-        return GetContrastingTextColor(bmp);
+        SKColor? mostVibrant = candidatePalette
+            .Select(c => { c.ToHsl(out _, out float s, out _); return (Color: c, Sat: s); })
+            .Where(x => x.Sat >= 15f)
+            .OrderByDescending(x => x.Sat)
+            .Select(x => (SKColor?)x.Color)
+            .FirstOrDefault();
 
-    }
-    public static SKColor GetContrastingTextColor(string? imagePath)
-    {
-        if (string.IsNullOrEmpty(imagePath))
-            return SKColors.White;
-        using var bmp = SKBitmap.Decode(imagePath);
+        if (mostVibrant == null)
+            return fallback;
 
-        return GetContrastingTextColor(bmp);
-
+        return EnsureContrastWithHue(mostVibrant.Value, background, minContrastRatio) ?? fallback;
     }
 
-    private static double Linearize(double value)
+    private static SKColor? EnsureContrastWithHue(SKColor accent, SKColor background, double minContrastRatio)
     {
-        return value <= 0.03928 ? value / 12.92 : Math.Pow((value + 0.055) / 1.055, 2.4);
-    }
+        accent.ToHsl(out float h, out float s, out float l);
+        bool bgIsDark = GetRelativeLuminance(background) < 0.179;
+        float targetSat = Math.Clamp(s, 30f, 88f);
 
-    public static Color GetTintedBackgroundColor(Color color, float alpha = 0.1f)
-    {
-        
-        return color?.MultiplyAlpha(alpha) ?? Colors.Transparent;
-    }
-    /// <summary>
-    /// Applies a specified filter effect to an image.
-    /// </summary>
-    /// <param name="filterType">The filter effect to apply.</param>
-    /// <returns>A new byte array representing the filtered image, or the original if the filter is None or fails.</returns>
-    public async static Task<byte[]?> ApplyFilter(string? coverfilePath, FilterType filterType)
-    {
-        // --- Step 1: Validate the input ---
-        if (string.IsNullOrWhiteSpace(coverfilePath) || !File.Exists(coverfilePath))
+        float low = bgIsDark ? Math.Max(l, 45f) : 4f;
+        float high = bgIsDark ? 96f : Math.Min(l, 55f);
+        SKColor? bestMatch = null;
+
+        for (int i = 0; i < 10; i++)
         {
-            // Log an error or warning here if you want
-            return null;
+            float mid = (low + high) / 2f;
+            SKColor candidate = SKColor.FromHsl(h, targetSat, mid);
+            if (GetContrastRatio(candidate, background) >= minContrastRatio)
+            {
+                bestMatch = candidate;
+                if (bgIsDark) high = mid;
+                else low = mid;
+            }
+            else
+            {
+                if (bgIsDark) low = mid;
+                else high = mid;
+            }
         }
+
+        return bestMatch;
+    }
+
+    private static List<SKColor> QuantizePixels(SKColor[] pixels, bool ignoreNeutrals)
+    {
+        var buckets = new Dictionary<uint, (long R, long G, long B, int Count, float MaxSat)>();
+
+        foreach (var color in pixels)
+        {
+            if (color.Alpha < 128) continue;
+
+            color.ToHsv(out _, out float s, out float v);
+            if (ignoreNeutrals && (v < 15f || s < 15f || (s < 18f && v > 85f)))
+                continue;
+
+            uint key = (uint)(((color.Red >> 3) << 10) | ((color.Green >> 3) << 5) | (color.Blue >> 3));
+            if (buckets.TryGetValue(key, out var entry))
+            {
+                buckets[key] = (entry.R + color.Red, entry.G + color.Green, entry.B + color.Blue,
+                    entry.Count + 1, Math.Max(entry.MaxSat, s));
+            }
+            else
+            {
+                buckets[key] = (color.Red, color.Green, color.Blue, 1, s);
+            }
+        }
+
+        return buckets.Values
+            .OrderByDescending(b => ignoreNeutrals ? b.Count * (1.0 + b.MaxSat / 100.0) : b.Count)
+            .Select(b => new SKColor((byte)(b.R / b.Count), (byte)(b.G / b.Count), (byte)(b.B / b.Count), 255))
+            .ToList();
+    }
+
+    public static double GetRelativeLuminance(SKColor c) =>
+        0.2126 * Linearize(c.Red / 255.0)
+      + 0.7152 * Linearize(c.Green / 255.0)
+      + 0.0722 * Linearize(c.Blue / 255.0);
+
+    public static double GetContrastRatio(SKColor c1, SKColor c2)
+    {
+        double l1 = GetRelativeLuminance(c1);
+        double l2 = GetRelativeLuminance(c2);
+        return (Math.Max(l1, l2) + 0.05) / (Math.Min(l1, l2) + 0.05);
+    }
+
+    public static SKColor GetBlackOrWhiteContrast(SKColor background) =>
+        GetRelativeLuminance(background) > 0.179 ? SKColors.Black : SKColors.White;
+
+    private static SKColor ShiftHue(SKColor color, float degrees)
+    {
+        color.ToHsl(out float h, out float s, out float l);
+        return SKColor.FromHsl((h + degrees + 360f) % 360f, s, l, color.Alpha);
+    }
+
+    private static double Linearize(double value) =>
+        value <= 0.03928 ? value / 12.92 : Math.Pow((value + 0.055) / 1.055, 2.4);
+
+    public static Color GetTintedBackgroundColor(Color? color, float alpha = 0.1f) =>
+        color?.MultiplyAlpha(alpha) ?? Colors.Transparent;
+
+    public static async Task<byte[]?> ApplyFilter(string? coverfilePath, FilterType filterType)
+    {
+        if (string.IsNullOrWhiteSpace(coverfilePath) || !File.Exists(coverfilePath))
+            return null;
 
         try
         {
-            // --- Step 2: Read the file data asynchronously ---
             var imageData = await File.ReadAllBytesAsync(coverfilePath);
-            if (imageData == null || imageData.Length == 0 || filterType == FilterType.None)
-            {
+            if (imageData.Length == 0 || filterType == FilterType.None)
                 return imageData;
+
+            using var original = SKBitmap.Decode(imageData);
+            if (original == null)
+                return imageData;
+
+            SKBitmap sourceBitmap = original;
+            SKBitmap? downscaled = null;
+            bool isHeavyBlur = filterType is FilterType.Blur or FilterType.DarkAcrylic or FilterType.Glassy;
+
+            if (isHeavyBlur && Math.Max(original.Width, original.Height) > 400)
+            {
+                float scale = 400f / Math.Max(original.Width, original.Height);
+                var info = new SKImageInfo(
+                    Math.Max(1, (int)(original.Width * scale)),
+                    Math.Max(1, (int)(original.Height * scale)));
+                downscaled = original.Resize(info, SKSamplingOptions.Default);
+                if (downscaled != null)
+                    sourceBitmap = downscaled;
             }
 
             try
             {
-                using var original = SKBitmap.Decode(imageData);
-                if (original == null)
-                    return imageData;
-
-                using var surface = SKSurface.Create(new SKImageInfo(original.Width, original.Height));
+                using var surface = SKSurface.Create(new SKImageInfo(sourceBitmap.Width, sourceBitmap.Height));
                 using var canvas = surface.Canvas;
-                using var paint = new SKPaint();
+                using var paint = new SKPaint { ImageFilter = CreateFilter(filterType) };
+                using var srcImage = SKImage.FromBitmap(sourceBitmap);
 
-                // Apply the filter using an SKImageFilter
-                paint.ImageFilter =  CreateFilter(filterType);
-
-                // Draw the original bitmap onto the canvas with the filter applied
-                canvas.DrawBitmap(original, 0, 0, paint);
+                canvas.DrawImage(srcImage, 0, 0, paint);
                 canvas.Flush();
 
                 using var image = surface.Snapshot();
-                using var data = image.Encode(SKEncodedImageFormat.Png, 90); // Encode as JPEG for web/app use
-                
-                return data.ToArray();
+                using var data = image.Encode(SKEncodedImageFormat.Jpeg, 90);
+                return data?.ToArray() ?? imageData;
             }
-            catch (Exception ex)
+            finally
             {
-                Debug.WriteLine($"Failed to apply image filter {filterType}: {ex.Message}");
-                return imageData; // Return original on failure
+                downscaled?.Dispose();
             }
         }
         catch (Exception ex)
         {
-            // --- Step 5: Handle potential errors gracefully ---
-            // This could happen if the file is not a valid image, is corrupted, etc.
             Debug.WriteLine($"Error applying filter {filterType} to {coverfilePath}: {ex.Message}");
-            return null; // Always return a fallback value on error.
+            return null;
         }
     }
 
-    private static SKImageFilter? CreateFilter(FilterType filterType)
+    private static SKImageFilter? CreateFilter(FilterType filterType) => filterType switch
     {
-        switch (filterType)
-        {
-            case FilterType.Blur:
-                // A simple Gaussian blur
-                return SKImageFilter.CreateBlur(15.0f, 15.0f);
+        FilterType.Blur => SKImageFilter.CreateBlur(15.0f, 15.0f),
 
-            case FilterType.Grayscale:
-                // A color matrix that converts colors to their grayscale equivalent
-                float[] grayscaleMatrix =
-                {
-                    0.21f, 0.72f, 0.07f, 0, 0,
-                    0.21f, 0.72f, 0.07f, 0, 0,
-                    0.21f, 0.72f, 0.07f, 0, 0,
-                    0,     0,     0,     1, 0
-                };
-                return SKImageFilter.CreateColorFilter(SKColorFilter.CreateColorMatrix(grayscaleMatrix));
+        FilterType.Grayscale => SKImageFilter.CreateColorFilter(SKColorFilter.CreateColorMatrix(
+        [
+            0.21f, 0.72f, 0.07f, 0, 0,
+            0.21f, 0.72f, 0.07f, 0, 0,
+            0.21f, 0.72f, 0.07f, 0, 0,
+            0,     0,     0,     1, 0
+        ])),
 
-            case FilterType.Sepia:
-                // A classic sepia tone color matrix
-                float[] sepiaMatrix =
-                {
-                    0.393f, 0.769f, 0.189f, 0, 0,
-                    0.349f, 0.686f, 0.168f, 0, 0,
-                    0.272f, 0.534f, 0.131f, 0, 0,
-                    0,      0,      0,      1, 0
-                };
-                return SKImageFilter.CreateColorFilter(SKColorFilter.CreateColorMatrix(sepiaMatrix));
+        FilterType.Sepia => SKImageFilter.CreateColorFilter(SKColorFilter.CreateColorMatrix(
+        [
+            0.393f, 0.769f, 0.189f, 0, 0,
+            0.349f, 0.686f, 0.168f, 0, 0,
+            0.272f, 0.534f, 0.131f, 0, 0,
+            0,      0,      0,      1, 0
+        ])),
 
-            case FilterType.DarkAcrylic:
-                { // Use braces to create a new scope for the variables
-                  // --- Step 1: Create the color filter for the dark tint ---
-                    var colorFilter = SKColorFilter.CreateBlendMode(new SKColor(0, 0, 0, 120), SKBlendMode.SrcOver);
-                    // --- FIX: Create an ImageFilter FROM the ColorFilter ---
-                    var darkTintFilter = SKImageFilter.CreateColorFilter(colorFilter);
+        FilterType.DarkAcrylic => SKImageFilter.CreateCompose(
+            SKImageFilter.CreateBlur(25.0f, 25.0f),
+            SKImageFilter.CreateColorFilter(SKColorFilter.CreateBlendMode(new SKColor(0, 0, 0, 120), SKBlendMode.SrcOver))),
 
-                    // --- Step 2: Create the blur filter ---
-                    var blurFilter = SKImageFilter.CreateBlur(25.0f, 25.0f);
+        FilterType.Glassy => SKImageFilter.CreateCompose(
+            SKImageFilter.CreateBlur(20.0f, 20.0f),
+            SKImageFilter.CreateColorFilter(SKColorFilter.CreateBlendMode(new SKColor(255, 255, 255, 80), SKBlendMode.SrcOver))),
 
-                    // --- Step 3: Compose the two ImageFilters correctly ---
-                    // The outer filter is applied last. So we put the blur as the outer filter,
-                    // and the tint as the inner filter. This tints the image FIRST, then blurs it.
-                    // For a more "frosted glass" look, you might swap them.
-                    return SKImageFilter.CreateCompose(blurFilter, darkTintFilter);
-                }
+        FilterType.Mauve => SKImageFilter.CreateColorFilter(
+            SKColorFilter.CreateBlendMode(new SKColor(224, 176, 255, 100), SKBlendMode.Modulate)),
 
-            case FilterType.Glassy:
-                {
-                    // --- Step 1: Create the color filter for the bright tint ---
-                    var colorFilter = SKColorFilter.CreateBlendMode(new SKColor(255, 255, 255, 80), SKBlendMode.SrcOver);
-                    // --- FIX: Create an ImageFilter FROM the ColorFilter ---
-                    var brightTintFilter = SKImageFilter.CreateColorFilter(colorFilter);
+        FilterType.Ocean => SKImageFilter.CreateColorFilter(
+            SKColorFilter.CreateBlendMode(new SKColor(0, 128, 128, 90), SKBlendMode.Overlay)),
 
-                    // --- Step 2: Create the blur filter ---
-                    var glassyBlurFilter = SKImageFilter.CreateBlur(20.0f, 20.0f);
-
-                    // --- Step 3: Compose them ---
-                    return SKImageFilter.CreateCompose(glassyBlurFilter, brightTintFilter);
-                }
-
-            case FilterType.Mauve:
-                // A color blend mode to tint the image with a mauve color
-                return SKImageFilter.CreateColorFilter(SKColorFilter.CreateBlendMode(new SKColor(224, 176, 255, 100), SKBlendMode.Modulate));
-
-            case FilterType.Ocean:
-                // A color blend mode to tint the image with a blue/green color
-                return SKImageFilter.CreateColorFilter(SKColorFilter.CreateBlendMode(new SKColor(0, 128, 128, 90), SKBlendMode.Overlay));
-
-            default:
-                return null;
-        }
-    }
-
+        _ => null
+    };
 }
 
 public enum FilterType
-    {
-        None,
-        Blur,
-        Grayscale,
-        Sepia,
-        DarkAcrylic, // A blur with a dark tint
-        Glassy,      // A blur with a bright, semi-transparent overlay
-        Mauve,       // A color tint
-        Ocean        // Another color tint
-    }
+{
+    None,
+    Blur,
+    Grayscale,
+    Sepia,
+    DarkAcrylic,
+    Glassy,
+    Mauve,
+    Ocean
+}
 
-  
 
 public static class TimeUtils
 {

@@ -14,9 +14,10 @@ public partial class FilterSortPopup : DXPopup
     {
         InitializeComponent();
         _viewModel = new FilterSortViewModel(collectionView, mainViewModel);
+        MainCollectionView = collectionView;
         BindingContext = _viewModel;
     }
-
+    DXCollectionView MainCollectionView;
     private async void OnApplyAndCloseClicked(object sender, EventArgs e)
     {
         this.Close();

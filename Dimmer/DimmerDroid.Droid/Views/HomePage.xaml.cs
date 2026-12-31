@@ -66,9 +66,19 @@ public partial class HomePage : ContentPage
 
         if (appLogEntry is not null)
         {
+            var msgLog = $"Last Crash Log:\n Message: {appLogEntry.Message}\n StackTrace: {appLogEntry.StackTrace}\n" +
+                $"TimeStamp: {appLogEntry.Timestamp} \n {appLogEntry.ExceptionType} \n Level:{appLogEntry.Level}\n Is Terminating: {appLogEntry.IsTerminating}\n " +
+                $"Source{appLogEntry.Source}";
+            var res= await Shell.Current.DisplayAlertAsync(appLogEntry.Level.ToString(),message:msgLog,accept:"Send Report",cancel:"OK");
+            if(res)
+            {      
+                await Clipboard.Default.SetTextAsync(msgLog);
 
-            await Shell.Current.DisplayAlertAsync(appLogEntry.Level.ToString(), $"Last Crash Log:\n Message: {appLogEntry.Message}\n StackTrace: {appLogEntry.StackTrace}\n" +
-                $"TimeStamp: {appLogEntry.Timestamp} \n {appLogEntry.ExceptionType} \n Level:{appLogEntry.Level}\n Is Terminating: {appLogEntry.IsTerminating}\n Source{appLogEntry.Source}", "OK");
+                var snackMsg = "Crash log copied to clipboard. Please paste it in your email or message to support.";
+                CommunityToolkit.Maui.Alerts.Toast msgToast = new CommunityToolkit.Maui.Alerts.Toast() { Text = snackMsg, Duration = CommunityToolkit.Maui.Core.ToastDuration.Short };
+
+                await msgToast.Show();
+            }
         }
 
 
@@ -132,13 +142,22 @@ public partial class HomePage : ContentPage
 
     private async void TapToPlaySongGestRecog_Tapped(object sender, TappedEventArgs e)
     {
-
         var send = (View)sender;
         var song = (SongModelView)send.BindingContext;
-        //var songsInCV = SongsCV.ItemsSource;
-
         if (song.TitleDurationKey == MyViewModel.CurrentPlayingSongView.TitleDurationKey) return;
 
+        if (BtmBarMainExpander.IsExpanded)
+        {
+            MyViewModel.SelectedSong = song;
+            if (SelectedSongAlbumExp.IsExpanded)
+            {
+                MyViewModel.SetSelectedAlbum(song.Album);
+            }
+            return;
+        }
+        //var songsInCV = SongsCV.ItemsSource;
+
+        
         List<SongModelView> songsInCV = new();
         for (int i = 0; i < SongsCV.VisibleItemCount; i++)
         {
@@ -219,8 +238,25 @@ public partial class HomePage : ContentPage
 
     private async void ImageOnCollectionViewTapped(object sender, TappedEventArgs e)
     {
-
-
+        switch (this.CurrentViewMode)
+        {
+            case SongViewMode.Linear:
+                break;
+            case SongViewMode.Search:
+                var song = (SongModelView)e.Parameter;
+                if (song is not null)
+                {
+                    MyViewModel.AddToNext(new List<SongModelView>() { song });
+                    await MyViewModel.NextTrackAsync();
+                }
+                break;
+            case SongViewMode.Grid:
+                break;
+            case SongViewMode.MultiSelect:
+                break;
+            default:
+                break;
+        }
     }
 
     private void EditSongChip_Tap(object sender, HandledEventArgs e)
@@ -1341,7 +1377,7 @@ public partial class HomePage : ContentPage
     }
 
     private SongViewMode _currentViewMode = SongViewMode.Linear;
-
+    public SongViewMode CurrentViewMode => _currentViewMode;
     private void CycleViewModeBtn_Clicked(object sender, EventArgs e) // or TouchEventArgs for mdc:FAB
     {
         var nextMode = _currentViewMode switch
@@ -1501,10 +1537,10 @@ public partial class HomePage : ContentPage
         ApplySongViewMode(nextMode);
     }
 
-    private void SongsCV_LongPress(object sender, CollectionViewGestureEventArgs e)
+    private async void SongsCV_LongPress(object sender, CollectionViewGestureEventArgs e)
     {
         if (e.Item is not SongModelView song) return;
-
+        var songHandle = SongsCV.FindItemHandle(song);
         if (_currentViewMode != SongViewMode.MultiSelect)
         {
             _previousBrowseMode = _currentViewMode;
@@ -1512,7 +1548,10 @@ public partial class HomePage : ContentPage
             SongsCV.SelectedItems = new List<object> { song };
             try 
             { 
-                HapticFeedback.Default.Perform(HapticFeedbackType.LongPress); 
+
+                HapticFeedback.Default.Perform(HapticFeedbackType.LongPress);
+                await Task.Delay(2000);
+                SongsCV.ScrollTo(songHandle, DevExpress.Maui.Core.DXScrollToPosition.Start);
             } 
             catch 
             { 

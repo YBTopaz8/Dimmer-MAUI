@@ -315,7 +315,20 @@ public partial class OwnAudioService : IDimmerAudioService
 
     private CancellationTokenSource? _loadCts;
     private readonly object _loadCtsLock = new();
+    private CancellationTokenSource StartNewLoadCts()
+    {
+        var cts = new CancellationTokenSource();
+        CancellationTokenSource? previous;
+        lock (_loadCtsLock)
+        {
+            previous = _loadCts;
+            _loadCts = cts;
+        }
 
+
+        try { previous?.Cancel(); } catch { }
+        return cts;
+    }
     private CancellationToken ResetLoadToken()
     {
         lock (_loadCtsLock)
@@ -334,45 +347,45 @@ public partial class OwnAudioService : IDimmerAudioService
     {
         ArgumentNullException.ThrowIfNull(songModel);
 
-        // 1. Cancel any in-flight .opus decode BEFORE waiting on _transportLock!
-        var loadCt = ResetLoadToken();
+        using var loadCts = StartNewLoadCts();
+        var loadCt = loadCts.Token;
 
-        string playablePath = songModel.FilePath;
-        if (Path.GetExtension(playablePath).Equals(".opus", StringComparison.OrdinalIgnoreCase))
+        _playbackState.OnNext(DimmerPlaybackState.Opening);
+        _currentSong.OnNext(songModel);
+
+        // 1. Resolve/decode ONCE, BEFORE acquiring _transportLock
+        string? playablePath = await ResolvePlayablePathAsync(songModel.FilePath, loadCt);
+        if (loadCt.IsCancellationRequested)
+            return; // Skipped — exit silently
+
+        if (string.IsNullOrEmpty(playablePath))
         {
-            _playbackState.OnNext(DimmerPlaybackState.Opening);
-            _currentSong.OnNext(songModel);
-
-            try
-            {
-                playablePath = await OpusCacheDecoder.GetOrDecodeWavAsync(playablePath, loadCt);
-            }
-            catch (OperationCanceledException)
-            {
-                // User skipped to another song mid-decode — exit silently!
-                return;
-            }
-            catch (Exception ex)
-            {
-                _playbackState.OnNext(DimmerPlaybackState.None);
-                _errors.OnNext(ex);
-                return;
-            }
-        }
-
-        if (!await _transportLock.WaitAsync(TimeSpan.FromSeconds(2), loadCt))
-        {
-            Debug.WriteLine("Engine is hung! at InitializeAsync");
+            _playbackState.OnNext(DimmerPlaybackState.None);
             return;
         }
 
+        // 2. Wait for transport lock without throwing on cancel
+        bool acquired = false;
         try
         {
-            if (loadCt.IsCancellationRequested)
-                return;
+            acquired = await _transportLock.WaitAsync(TimeSpan.FromSeconds(2), loadCt);
+        }
+        catch (OperationCanceledException)
+        {
+            return;
+        }
 
-            _playbackState.OnNext(DimmerPlaybackState.Opening);
-            _currentSong.OnNext(songModel);
+        if (!acquired || loadCt.IsCancellationRequested)
+        {
+            if (acquired) _transportLock.Release();
+            if (!acquired) Debug.WriteLine("Engine is hung! at InitializeAsync");
+            return;
+        }
+
+        _isChangingTrack = true;
+        try
+        {
+            _mixer?.Pause();
 
             if (_mainSource != null)
             {
@@ -386,41 +399,40 @@ public partial class OwnAudioService : IDimmerAudioService
                 SafeDisposeSource(_secondarySource);
                 _secondarySource = null;
             }
+
             if (OwnaudioNet.Engine is null)
-            {
                 await InitializeEngineAsync();
-            }
+
+            if (loadCt.IsCancellationRequested)
+                return;
 
             if (OwnaudioNet.Engine is null)
             {
-                
                 Debug.WriteLine("[OwnAudioService] Audio Engine unavailable. Simulating Headless Playback.");
                 _lastEnginePos = pos;
                 _lastEnginePosAt = _watch.Elapsed.TotalSeconds;
-                _duration.OnNext(180); // Default to a 3-minute dummy run so progress bar functions
-
+                _duration.OnNext(180);
                 _playbackState.OnNext(DimmerPlaybackState.Playing);
                 if (!_watch.IsRunning) _watch.Start();
                 return;
             }
 
+            int sr = OwnaudioNet.Engine.Config.SampleRate;
+            int ch = OwnaudioNet.Engine.Config.Channels;
 
-            int sr = OwnaudioNet.Engine!.Config.SampleRate;
-            int ch = OwnaudioNet.Engine!.Config.Channels;
-
-            var source = TryCreateFileSource(songModel.FilePath, sr, ch);
+            // Reuse the ALREADY decoded playablePath — do NOT call ResolvePlayablePathAsync again!
+            var source = TryCreateFileSource(playablePath, sr, ch);
             if (source is null)
             {
                 _currentPosition.OnNext(0);
                 _duration.OnNext(0);
-                _playbackState.OnNext(DimmerPlaybackState.None); // Don't leave it stuck in Opening!
+                _playbackState.OnNext(DimmerPlaybackState.None);
                 return;
             }
 
             _mainSource = source;
             _mainSource.SetPitchSmooth(_pitch.Value);
-            _mainSource.SetTempoSmooth(_speed.Value); 
-
+            _mainSource.SetTempoSmooth(_speed.Value);
             _duration.OnNext(_mainSource.Duration);
 
             _mixer?.Pause();
@@ -430,18 +442,85 @@ public partial class OwnAudioService : IDimmerAudioService
             _mixer?.Start();
 
             _playbackState.OnNext(DimmerPlaybackState.Playing);
+            Debug.WriteLine($"[OwnAudioService] PLAYING: {Path.GetFileName(songModel.FilePath)}");
         }
-        catch (OperationCanceledException) { }
-        catch (Exception ex) {
+        catch (Exception ex)
+        {
             _playbackState.OnNext(DimmerPlaybackState.None);
-            _errors.OnNext(ex); }
-        finally { _transportLock.Release(); }
-    }
+            _errors.OnNext(ex);
+        }
+        finally
+        {
+            _isChangingTrack = false;
+            _transportLock.Release();
 
+            lock (_loadCtsLock)
+            {
+                if (ReferenceEquals(_loadCts, loadCts))
+                    _loadCts = null;
+            }
+        }
+    }
     private static readonly HashSet<string> SupportedOwnAudioExtensions = new(StringComparer.OrdinalIgnoreCase)
 {
-    ".mp3", ".flac", ".wav", ".ogg", ".oga", ".aac", ".m4a", ".mp4", ".aiff", ".aif",".opus"
+    ".mp3", ".flac", ".wav", ".ogg", ".oga", ".aac", ".m4a", ".mp4", ".aiff", ".aif"
 };
+
+
+    private static bool IsOpusContainer(string filePath)
+    {
+        if (Path.GetExtension(filePath).Equals(".opus", StringComparison.OrdinalIgnoreCase))
+            return true;
+
+        // Also catch .ogg/.oga files that contain Opus instead of Vorbis
+        Debug.WriteLine("Before get path extension check for opus container: " + filePath);
+        var ext = Path.GetExtension(filePath);
+        if (!ext.Equals(".ogg", StringComparison.OrdinalIgnoreCase) &&
+            !ext.Equals(".oga", StringComparison.OrdinalIgnoreCase))
+            return false;
+
+        try
+        {
+            Debug.WriteLine("after get path extension check for opus container: " + filePath);
+
+            Span<byte> buf = stackalloc byte[40];
+            using var fs = new FileStream(filePath, FileMode.Open, FileAccess.Read, FileShare.Read);
+            int read = fs.Read(buf);
+            Debug.WriteLine("after reading from file: " + filePath);
+            if (read < 36) return false;
+            
+            // OggS at 0..3, "OpusHead" typically starts at byte 28
+            return buf[0] == (byte)'O' && buf[1] == (byte)'g' && buf[2] == (byte)'g' && buf[3] == (byte)'S'
+                && buf[..read].IndexOf("OpusHead"u8) >= 0;
+        }
+        catch
+        {
+            return false;
+        }
+    }
+
+    private async Task<string?> ResolvePlayablePathAsync(string? filePath, CancellationToken ct)
+    {
+        try
+        {
+            if (string.IsNullOrWhiteSpace(filePath) || !File.Exists(filePath))
+            {
+                _errors.OnNext(new FileNotFoundException("Audio file not found.", filePath));
+                return null;
+            }
+
+            if (IsOpusContainer(filePath))
+                return await OpusCacheDecoder.GetOrDecodeWavAsync(filePath, ct);
+
+            return filePath;
+        }
+        catch (Exception ex)
+        {
+            Debug.WriteLine($"[OwnAudioService] ResolvePlayablePath failed: {ex.Message}");
+            _errors.OnNext(ex);
+            return null;
+        }
+    }
 
     private FileSource? TryCreateFileSource(string? filePath, int sampleRate, int channels)
     {
@@ -1130,20 +1209,18 @@ public partial class OwnAudioService : IDimmerAudioService
     private string? _ambienceFilePath;
     private bool _isSwitchingDevice;
     private bool _isVisualizerActive;
+    private volatile bool _isChangingTrack;
 
     private void OnMixerPlaybackEnded(object? sender, EventArgs e)
     {
-        if (_isSwitchingDevice || _isDisposed) return;
+        if (_isSwitchingDevice || _isChangingTrack || _isDisposed) return;
 
-        Task.Run(() =>
-        {
-            if (_isSwitchingDevice || _isDisposed) return;
-            if (_currentSong.Value != null)
-            {
-                _playbackState.OnNext(DimmerPlaybackState.PlayCompleted);
-                _playEnded.OnNext(_currentSong.Value);
-            }
-        });
+        var source = _mainSource;
+        var song = _currentSong.Value;
+        if (song == null || (source != null && !source.IsEndOfStream)) return;
+
+        _playbackState.OnNext(DimmerPlaybackState.PlayCompleted);
+        _playEnded.OnNext(song);
     }
     public async Task SwitchOutputDeviceAsync(string? outputDeviceId)
     {

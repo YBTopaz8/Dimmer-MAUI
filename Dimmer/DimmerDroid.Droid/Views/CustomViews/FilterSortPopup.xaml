@@ -4,13 +4,13 @@
     xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
     xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
     xmlns:dx="http://schemas.devexpress.com/maui"
-    >
+    x:Name="myFilterSortPopup">
 
 
-    <dx:DXScrollView >
+    <!--<dx:DXScrollView >
         <dx:DXStackLayout Padding="20" ItemSpacing="15">
 
-            <!--  Search Section  -->
+            --><!--  Search Section  --><!--
             <Label
                 FontAttributes="Bold"
                 FontSize="16"
@@ -29,7 +29,7 @@
 
             <BoxView HeightRequest="1" Color="{StaticResource Gray200}" />
 
-            <!--  Sort Section  -->
+            --><!--  Sort Section  --><!--
             <Label
                 FontAttributes="Bold"
                 FontSize="16"
@@ -55,7 +55,7 @@
 
             <BoxView HeightRequest="1" Color="{StaticResource Gray200}" />
 
-            <!--  Group Section  -->
+            --><!--  Group Section  --><!--
             <Label
                 FontAttributes="Bold"
                 FontSize="16"
@@ -70,31 +70,31 @@
 
             <BoxView HeightRequest="1" Color="{StaticResource Gray200}" />
 
-            <!--  Genre Filter  -->
+            --><!--  Genre Filter  --><!--
             <Label
                 FontAttributes="Bold"
                 FontSize="16"
                 Text="Genres"
                 />
-            <dx:FilterCheckedListPickerItem
-                Context="{Binding Source={Reference MainCollectionView}, Path=FilteringContext}"
+            --><!--<dx:FilterCheckedListPickerItem
+                Context="{Binding Source={x:Reference myFilterSortPopup}, Path=FilteringContext}"
                 FieldName="GenreName"
                 ItemsSource="{Binding AvailableGenres}"
-                />
+                />--><!--
 
-            <!--  Artist Filter  -->
+            --><!--  Artist Filter  --><!--
             <Label
                 FontAttributes="Bold"
                 FontSize="16"
                 Text="Artists"
                 />
-            <dx:FilterCheckedListPickerItem
+            --><!--<dx:FilterCheckedListPickerItem
                 Context="{Binding Source={Reference MainCollectionView}, Path=FilteringContext}"
                 FieldName="ArtistName"
                 ItemsSource="{Binding AvailableArtists}"
-                />
+                />--><!--
 
-            <!--  Rating Filter  -->
+            --><!--  Rating Filter  --><!--
             <Label
                 FontAttributes="Bold"
                 FontSize="16"
@@ -118,7 +118,7 @@
                     />
             </Grid>
 
-            <!--  Duration Filter  -->
+            --><!--  Duration Filter  --><!--
             <Label
                 FontAttributes="Bold"
                 FontSize="16"
@@ -142,7 +142,7 @@
                     />
             </Grid>
 
-            <!--  Year Filter  -->
+            --><!--  Year Filter  --><!--
             <Label
                 FontAttributes="Bold"
                 FontSize="16"
@@ -166,14 +166,14 @@
                     />
             </Grid>
 
-            <!--  Boolean Filters  -->
+            --><!--  Boolean Filters  --><!--
             <Label
                 FontAttributes="Bold"
                 FontSize="16"
                 Text="Additional Filters"
                 />
             <StackLayout>
-                <dx:FilterCheckItem
+                --><!--<dx:FilterCheckItem
                     Context="{Binding Source={Reference MainCollectionView}, Path=FilteringContext}"
                     FieldName="IsInstrumental"
                     Text="Instrumental Only"
@@ -182,11 +182,11 @@
                 <dx:FilterCheckItem
                     Context="{Binding Source={Reference MainCollectionView}, Path=FilteringContext}"
                     FieldName="HasLyrics"
-                    Text="Has Lyrics Only"
+                    Text="Has Lyrics Only"--><!--
                     />
             </StackLayout>
 
-            <!--  Action Buttons  -->
+            --><!--  Action Buttons  --><!--
             <Grid
                 Margin="0,20,0,0"
                 ColumnDefinitions="*,*"
@@ -209,5 +209,5 @@
                     />
             </Grid>
         </dx:DXStackLayout>
-    </dx:DXScrollView>
+    --><!--</dx:DXScrollView>-->
 </dx:DXPopup>

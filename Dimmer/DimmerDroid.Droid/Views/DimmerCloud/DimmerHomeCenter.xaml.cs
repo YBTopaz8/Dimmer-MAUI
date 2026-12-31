@@ -73,8 +73,11 @@ public partial class DimmerHomeCenter : ContentPage
     {
         try
         {
-            var photo = await MediaPicker.Default.PickPhotoAsync();
-            if (photo == null) return;
+            var photos = await MediaPicker.Default.PickPhotosAsync(new MediaPickerOptions() { SelectionLimit = 1 
+            ,
+            CompressionQuality = 75, PreserveMetaData=true});
+            if (photos == null || photos.Count == 0) return;
+            var photo = photos[0];
 
             await using var stream = await photo.OpenReadAsync();
             using var ms = new MemoryStream();

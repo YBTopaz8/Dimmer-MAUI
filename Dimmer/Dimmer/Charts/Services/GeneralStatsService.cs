@@ -453,9 +453,18 @@ public class GeneralStatsService
             if (options.HeroSongId.HasValue && songMap.TryGetValue(options.HeroSongId.Value, out var chosen))
                 heroSong = chosen;
             heroSong ??= rankedSongs.FirstOrDefault()?.Song ?? allSongs.FirstOrDefault();
-
+            string scopeTitle = options.Filter switch
+            {
+                DateRangeFilter.Today => "TODAY",
+                DateRangeFilter.Last7Days => "LAST 7 DAYS",
+                DateRangeFilter.Last15Days => "LAST 15 DAYS",
+                DateRangeFilter.Last30Days => "LAST 30 DAYS",
+                DateRangeFilter.Last90Days => "LAST 90 DAYS",
+                DateRangeFilter.Last365Days => "LAST YEAR",
+                _ => "ALL TIME"
+            };
             return new WrappedCardPayload(
-                ScopeTitle: options.Filter.ToString().ToUpperInvariant(),
+                ScopeTitle: scopeTitle  ,
                 TotalTimeText: totalTime.Value,
                 TotalPlays: playEvents.Count,
                 HeroSongTitle: heroSong?.Title ?? "My Dimmer Library",

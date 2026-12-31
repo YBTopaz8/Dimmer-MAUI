@@ -258,7 +258,20 @@ public partial class BaseViewModelAnd : BaseViewModel, IDisposable
                     var songsToDelete = new List<SongModelView> { song };
                     await PerformFileOperationAsync(songsToDelete, string.Empty, FileOperation.Delete);
                     // Then, remove from the database.
-                    await songRepository.DeleteAsync(song.Id);
+
+                    var dbReam = RealmFactory.GetRealmInstance();
+                    var songInDb = dbReam.Find<SongModel>(song.Id);
+                    dbReam.Write(() =>
+                    {
+                        if (songInDb != null)
+                        {
+
+                            songInDb.IsHidden = true;
+                            //songInDb.IsFileExists = true;
+                            songInDb.IsHidden = true;
+                         
+                        }
+                    });
                     // Optionally, you might want to refresh your UI or notify other components here.
                     SearchResultsHolder.Edit(updater =>
                     {

@@ -223,4 +223,9 @@ public partial class DetailsOverview : ContentPage
             _isSharing = false;
         }
     }
+
+    private void EditSong_Clicked(object sender, EventArgs e)
+    {
+
+    }
 }

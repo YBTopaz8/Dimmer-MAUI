@@ -97,23 +97,10 @@
                             Content="Play"
                             CornerRadius="12"
                             FontSize="11"
-                            HeightRequest="28"
                             Icon="play.png"
                             ShowIcon="True"
                             TextColor="White" />
 
-                        <dx:DXBorder
-                            Padding="8,4"
-                            BackgroundColor="{AppThemeBinding Dark=#2A2A3E,
-                                                              Light=#EFEFF8}"
-                            CornerRadius="8">
-                            <Label
-                                FontAttributes="Bold"
-                                FontSize="11"
-                                Text="{Binding PlayCompletedCount, StringFormat='▶ {0}'}"
-                                TextColor="DarkSlateBlue"
-                                VerticalOptions="Center" />
-                        </dx:DXBorder>
 
                         <dx:DXBorder
                             Padding="8,4"
@@ -145,7 +132,11 @@
             <dx:TabViewItem HeaderText="Audio Specs">
                 <dx:DXScrollView Margin="0,10,0,0">
                     <VerticalStackLayout Padding="0,0,0,24" Spacing="12">
-
+                        <dx:DXButton
+                            x:Name="EditSong"
+                            Clicked="EditSong_Clicked"
+                            HorizontalOptions="End"
+                            Icon="edit.png" />
                         <!--  Audio Technical Card  -->
                         <dx:DXBorder
                             Padding="16"
@@ -1177,5 +1168,7 @@
                 </Grid>
             </dx:TabViewItem>
         </dx:TabView>
+
+
     </Grid>
 </ContentPage>

@@ -21,17 +21,8 @@
                     <dx:DXImage Source="{Binding CoverImagePath}" />
                 </dx:DXStackLayout>
                 <Grid x:Name="ChartGrid">
-                    <dx:ChartView HeightRequest="350">
-                        <dx:ChartView.Series>
-                            <dx:LineSeries>
-                                <dx:LineSeries.Data>
-                                    <dx:SeriesDataAdapter ArgumentDataMember="EventDate" DataSource="{Binding StatsVM.QuickStats.HourlyData, Source={Reference SongInCVPopup}}">
-                                        <dx:ValueDataMember Member="PlayTypeStr" Type="Value" />
-                                    </dx:SeriesDataAdapter>
-                                </dx:LineSeries.Data>
-                            </dx:LineSeries>
-                        </dx:ChartView.Series>
-                    </dx:ChartView>
+                    
+                    
 
                 </Grid>
                 <Grid>
@@ -52,7 +43,7 @@
                                 <dx:PieSeries.Data>
                                     <dx:PieSeriesDataAdapter
                                         AllowLiveDataUpdates="True"
-                                        DataSource="{Binding StatsVM.QuickStats.HourlyData, Source={Reference SongInCVPopup}}"
+                                      
                                         LabelDataMember="Label"
                                         ValueDataMember="Value" />
 

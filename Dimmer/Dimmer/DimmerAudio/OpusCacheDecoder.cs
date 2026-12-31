@@ -19,7 +19,7 @@ public static class OpusCacheDecoder
     /// Decodes an Ogg-Opus file into a cached 48kHz stereo 16-bit WAV file.
     /// Aborts immediately and deletes partial temp data if cancelled (e.g. fast skip).
     /// </summary>
-    public static async Task<string> GetOrDecodeWavAsync(string opusPath, CancellationToken ct)
+    public static async Task<string?> GetOrDecodeWavAsync(string opusPath, CancellationToken ct)
     {
         Directory.CreateDirectory(CacheRoot);
 
@@ -27,27 +27,32 @@ public static class OpusCacheDecoder
         if (!info.Exists)
             throw new FileNotFoundException("Opus file not found.", opusPath);
 
-        // Cache key includes path + length + mtime so edits invalidate automatically
         string key = ComputeKey($"{opusPath}|{info.Length}|{info.LastWriteTimeUtc.Ticks}");
         string wavPath = Path.Combine(CacheRoot, $"{key}.wav");
 
         if (File.Exists(wavPath))
         {
-            // Touch for LRU ordering
             try { File.SetLastAccessTimeUtc(wavPath, DateTime.UtcNow); } catch { }
+            Debug.WriteLine($"[OpusCache] HIT: {Path.GetFileName(opusPath)}");
             return wavPath;
         }
 
+        if (ct.IsCancellationRequested)
+            return null;
+
         string tmpPath = Path.Combine(CacheRoot, $"{key}_{Guid.NewGuid():N}.wav.tmp");
+        var sw = Stopwatch.StartNew();
+        bool completed = false;
 
         try
         {
-            await Task.Run(() =>
+            Debug.WriteLine($"[OpusCache] Decoding START: {Path.GetFileName(opusPath)} ({info.Length / 1024} KB)");
+
+            completed = await Task.Run(() =>
             {
                 using var input = new FileStream(
-                    opusPath, FileMode.Open, FileAccess.Read, FileShare.Read, bufferSize: 65536);
+                    opusPath, FileMode.Open, FileAccess.Read, FileShare.Read, bufferSize: 131072);
 
-                // Verify OggS container header before handing to Concentus.Oggfile
                 Span<byte> magic = stackalloc byte[4];
                 if (input.Read(magic) < 4 ||
                     magic[0] != (byte)'O' || magic[1] != (byte)'g' ||
@@ -59,9 +64,8 @@ public static class OpusCacheDecoder
                 input.Position = 0;
 
                 using var output = new FileStream(
-                    tmpPath, FileMode.Create, FileAccess.Write, FileShare.None, bufferSize: 65536);
+                    tmpPath, FileMode.Create, FileAccess.Write, FileShare.None, bufferSize: 131072);
 
-                // Write 44-byte placeholder WAV header
                 Span<byte> header = stackalloc byte[44];
                 output.Write(header);
 
@@ -71,7 +75,9 @@ public static class OpusCacheDecoder
 
                 while (oggIn.HasNextPacket)
                 {
-                    ct.ThrowIfCancellationRequested();
+                    // Return cleanly instead of throwing OperationCanceledException!
+                    if (ct.IsCancellationRequested)
+                        return false;
 
                     short[]? packet = oggIn.DecodeNextPacket();
                     if (packet is null || packet.Length == 0)
@@ -82,28 +88,35 @@ public static class OpusCacheDecoder
                     dataBytes += pcmBytes.Length;
                 }
 
+                if (ct.IsCancellationRequested)
+                    return false;
+
                 if (dataBytes == 0)
                     throw new InvalidDataException("Decoded 0 PCM bytes from Opus stream.");
 
-                // Patch WAV header with actual data size
                 WriteWavHeader(header, SampleRate, Channels, bitsPerSample: 16, dataBytes);
                 output.Position = 0;
                 output.Write(header);
                 output.Flush();
-            }, ct).ConfigureAwait(false);
+                return true;
+            }).ConfigureAwait(false); // NOTE: do NOT pass `ct` to Task.Run (avoids throwing!)
 
-            ct.ThrowIfCancellationRequested();
+            if (!completed || ct.IsCancellationRequested)
+            {
+                Debug.WriteLine($"[OpusCache] CANCELLED after {sw.ElapsedMilliseconds} ms: {Path.GetFileName(opusPath)}");
+                TryDelete(tmpPath);
+                return null;
+            }
 
-            // Atomic promote .tmp -> .wav
             if (!File.Exists(wavPath))
                 File.Move(tmpPath, wavPath, overwrite: true);
 
             EnforceCacheCap();
+            Debug.WriteLine($"[OpusCache] DONE in {sw.ElapsedMilliseconds} ms: {Path.GetFileName(opusPath)}");
             return wavPath;
         }
         catch
         {
-            // Clean up immediately on skip/cancel or decode failure
             TryDelete(tmpPath);
             throw;
         }
@@ -112,7 +125,6 @@ public static class OpusCacheDecoder
             TryDelete(tmpPath);
         }
     }
-
     private static void WriteWavHeader(
         Span<byte> buf, int sampleRate, int channels, int bitsPerSample, long dataBytes)
     {

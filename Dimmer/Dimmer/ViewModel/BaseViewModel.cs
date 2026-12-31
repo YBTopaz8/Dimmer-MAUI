@@ -2554,7 +2554,7 @@ public partial class BaseViewModel : ObservableObject, IDisposable
     public partial double CrossfadeBalance { get; set; } = 0.5;
     partial void OnCrossfadeBalanceChanged(double value)
     => _audioService.SetDjCrossFade(value);
-    public static string CurrentAppVersion = "2.0.4";
+    public static string CurrentAppVersion = "2.0.5";
     public static string CurrentAppStage = "Beta";
 
     [ObservableProperty]
@@ -3797,7 +3797,7 @@ public partial class BaseViewModel : ObservableObject, IDisposable
 
         //IsShowScanLoadingActivityIndicator = false;
 
-        //_ = EnsureAllCoverArtCachedForSongsAsync();
+        _ = EnsureAllCoverArtCachedForSongsAsync();
 
 
         _logger.LogInformation("Scan completed, but no new songs were passed to the UI.");
@@ -7000,6 +7000,11 @@ public partial class BaseViewModel : ObservableObject, IDisposable
     {
         if (album is not null)
         {
+            if(album.Id == SelectedAlbum.Id)
+            {
+                return; 
+            }
+
             album.RefreshArtistsAndSongsFromDB(RealmFactory);
             SelectedAlbum = album;
 
@@ -8158,7 +8163,7 @@ public partial class BaseViewModel : ObservableObject, IDisposable
 
                 if (operation == FileOperation.Delete)
                 {
-                    var isDeleted = TaggingUtils.DeletePlatformFile(sourcePath);
+                    //var isDeleted = TaggingUtils.DeletePlatformFile(sourcePath);
                     //File.Delete(sourcePath);
                     if (PlaybackQueue.Contains(song))
                     {
@@ -8170,11 +8175,11 @@ public partial class BaseViewModel : ObservableObject, IDisposable
                     string destFileName = Path.Combine(destinationPath, Path.GetFileName(sourcePath));
                     if (operation == FileOperation.Copy)
                     {
-                        //File.Copy(sourcePath, destFileName, overwrite: true);
+                        File.Copy(sourcePath, destFileName, overwrite: true);
                     }
                     else
                     {
-                        //File.Move(sourcePath, destFileName, overwrite: true);
+                        File.Move(sourcePath, destFileName, overwrite: true);
                     }
                 }
 

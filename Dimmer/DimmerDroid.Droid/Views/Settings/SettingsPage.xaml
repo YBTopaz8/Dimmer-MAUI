@@ -37,24 +37,8 @@
            
             <dx:DXStackLayout>
 
-                <dx:DXStackLayout.Triggers>
-                    <DataTrigger
-                        Binding="{Binding IsExpanded, Source={x:Reference LastFmExpander}}"
-                        TargetType="dx:DXStackLayout"
-                        Value="true">
-                        <Setter Property="BorderThickness" Value="1" />
-                        <Setter Property="BorderColor" Value="DarkSlateBlue" />
-
-                    </DataTrigger>
-                    <DataTrigger
-                        Binding="{Binding IsExpanded, Source={x:Reference LastFmExpander}}"
-                        TargetType="dx:DXStackLayout"
-                        Value="false">
-                        <Setter Property="BorderThickness" Value="0" />
-                        <Setter Property="BorderColor" Value="Transparent" />
-
-                    </DataTrigger>
-                </dx:DXStackLayout.Triggers>
+                
+                
                 <dx:Chip
                     x:Name="FoldersSectionChip"
                     Icon="arrowdown.png"
@@ -105,24 +89,8 @@
             </dx:DXStackLayout>
 
             <dx:DXStackLayout>
-                <dx:DXStackLayout.Triggers>
-                    <DataTrigger
-                        Binding="{Binding IsExpanded, Source={x:Reference LastFmExpander}}"
-                        TargetType="dx:DXStackLayout"
-                        Value="true">
-                        <Setter Property="BorderThickness" Value="1" />
-                        <Setter Property="BorderColor" Value="DarkSlateBlue" />
-
-                    </DataTrigger>
-                    <DataTrigger
-                        Binding="{Binding IsExpanded, Source={x:Reference LastFmExpander}}"
-                        TargetType="dx:DXStackLayout"
-                        Value="false">
-                        <Setter Property="BorderThickness" Value="0" />
-                        <Setter Property="BorderColor" Value="Transparent" />
-
-                    </DataTrigger>
-                </dx:DXStackLayout.Triggers>
+              
+                
                 <dx:Chip
                     Icon="arrowdown.png"
                     IconSize="20,20"
@@ -145,24 +113,8 @@
             </dx:DXStackLayout>
 
             <dx:DXStackLayout>
-                <dx:DXStackLayout.Triggers>
-                    <DataTrigger
-                        Binding="{Binding IsExpanded, Source={x:Reference LastFmExpander}}"
-                        TargetType="dx:DXStackLayout"
-                        Value="true">
-                        <Setter Property="BorderThickness" Value="1" />
-                        <Setter Property="BorderColor" Value="DarkSlateBlue" />
-
-                    </DataTrigger>
-                    <DataTrigger
-                        Binding="{Binding IsExpanded, Source={x:Reference LastFmExpander}}"
-                        TargetType="dx:DXStackLayout"
-                        Value="false">
-                        <Setter Property="BorderThickness" Value="0" />
-                        <Setter Property="BorderColor" Value="Transparent" />
-
-                    </DataTrigger>
-                </dx:DXStackLayout.Triggers>
+               
+                
                 <dx:Chip
                     Icon="arrowdown.png"
                     IconSize="20,20"
@@ -205,24 +157,8 @@
 
             </dx:DXStackLayout>
             <dx:DXStackLayout>
-                <dx:DXStackLayout.Triggers>
-                    <DataTrigger
-                        Binding="{Binding IsExpanded, Source={x:Reference LastFmExpander}}"
-                        TargetType="dx:DXStackLayout"
-                        Value="true">
-                        <Setter Property="BorderThickness" Value="1" />
-                        <Setter Property="BorderColor" Value="DarkSlateBlue" />
-
-                    </DataTrigger>
-                    <DataTrigger
-                        Binding="{Binding IsExpanded, Source={x:Reference LastFmExpander}}"
-                        TargetType="dx:DXStackLayout"
-                        Value="false">
-                        <Setter Property="BorderThickness" Value="0" />
-                        <Setter Property="BorderColor" Value="Transparent" />
-
-                    </DataTrigger>
-                </dx:DXStackLayout.Triggers>
+              
+                
                 <dx:Chip
                     Icon="arrowdown.png"
                     IconSize="20,20"

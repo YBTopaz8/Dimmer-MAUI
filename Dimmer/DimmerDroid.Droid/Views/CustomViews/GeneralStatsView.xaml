@@ -19,41 +19,21 @@
             RowSpacing="8">
 
             <!--  ==================== 1. DATE FILTER CHIP BAR ====================  -->
-            <ScrollView
-                Grid.Row="0"
-                HorizontalScrollBarVisibility="Never"
-                Orientation="Horizontal">
-                <HorizontalStackLayout Padding="2" Spacing="6">
-                    <dx:Chip
-                        TapCommand="{Binding ChangeDateFilterCommand}"
-                        TapCommandParameter="{x:Static statsServices:DateRangeFilter.AllTime}"
-                        Text="All Time" />
-                    <dx:Chip
-                        TapCommand="{Binding ChangeDateFilterCommand}"
-                        TapCommandParameter="{x:Static statsServices:DateRangeFilter.Today}"
-                        Text="Today" />
-                    <dx:Chip
-                        TapCommand="{Binding ChangeDateFilterCommand}"
-                        TapCommandParameter="{x:Static statsServices:DateRangeFilter.Last7Days}"
-                        Text="7 Days" />
-                    <dx:Chip
-                        TapCommand="{Binding ChangeDateFilterCommand}"
-                        TapCommandParameter="{x:Static statsServices:DateRangeFilter.Last15Days}"
-                        Text="15 Days" />
-                    <dx:Chip
-                        TapCommand="{Binding ChangeDateFilterCommand}"
-                        TapCommandParameter="{x:Static statsServices:DateRangeFilter.Last30Days}"
-                        Text="30 Days" />
-                    <dx:Chip
-                        TapCommand="{Binding ChangeDateFilterCommand}"
-                        TapCommandParameter="{x:Static statsServices:DateRangeFilter.Last90Days}"
-                        Text="90 Days" />
-                    <dx:Chip
-                        TapCommand="{Binding ChangeDateFilterCommand}"
-                        TapCommandParameter="{x:Static statsServices:DateRangeFilter.Last365Days}"
-                        Text="1 Year" />
-                </HorizontalStackLayout>
-            </ScrollView>
+            <dx:ChoiceChipGroup
+    AllowDeselect="False"
+    ChipBackgroundColor="{AppThemeBinding Dark=#1E1E2A, Light=#ECECF2}"
+    ChipSelectedBackgroundColor="DarkSlateBlue"
+    ChipSelectedTextColor="White"
+    ChipTextColor="{AppThemeBinding Dark=#D8D8E6, Light=#222230}"
+    IsMultiline="False">
+                <dx:Chip IsSelected="True" TapCommand="{Binding ChangeDateFilterCommand}" TapCommandParameter="{x:Static statsServices:DateRangeFilter.AllTime}" Text="All Time" />
+                <dx:Chip TapCommand="{Binding ChangeDateFilterCommand}" TapCommandParameter="{x:Static statsServices:DateRangeFilter.Today}" Text="Today" />
+                <dx:Chip TapCommand="{Binding ChangeDateFilterCommand}" TapCommandParameter="{x:Static statsServices:DateRangeFilter.Last7Days}" Text="7 Days" />
+                <dx:Chip TapCommand="{Binding ChangeDateFilterCommand}" TapCommandParameter="{x:Static statsServices:DateRangeFilter.Last15Days}" Text="15 Days" />
+                <dx:Chip TapCommand="{Binding ChangeDateFilterCommand}" TapCommandParameter="{x:Static statsServices:DateRangeFilter.Last30Days}" Text="30 Days" />
+                <dx:Chip TapCommand="{Binding ChangeDateFilterCommand}" TapCommandParameter="{x:Static statsServices:DateRangeFilter.Last90Days}" Text="90 Days" />
+                <dx:Chip TapCommand="{Binding ChangeDateFilterCommand}" TapCommandParameter="{x:Static statsServices:DateRangeFilter.Last365Days}" Text="1 Year" />
+            </dx:ChoiceChipGroup>
 
             <!--  Active Filter & Loading Indicator  -->
             <Grid
@@ -81,7 +61,6 @@
                     Content="Wrapped Card"
                     CornerRadius="12"
                     FontSize="12"
-                    HeightRequest="30"
                     TextColor="White" />
             </Grid>
 
@@ -1023,6 +1002,106 @@
                             </VerticalStackLayout>
 
                         </VerticalStackLayout>
+                    </dx:DXScrollView>
+                </dx:TabViewItem>
+
+                <dx:TabViewItem HeaderText="Charts">
+                    <dx:DXScrollView>
+                        <dx:DXStackLayout ItemSpacing="10" >
+                            <dx:DXBorder
+    Padding="12"
+    BackgroundColor="{AppThemeBinding Dark=#1A1A24, Light=#FFFFFF}"
+    BorderColor="{AppThemeBinding Dark=#2A2A3A, Light=#E0E0E0}"
+    BorderThickness="1"
+    CornerRadius="16">
+                                <dx:ChartView HeightRequest="200">
+                                    <dx:ChartView.Series>
+                                        <dx:AreaSeries DisplayName="Monthly Plays" MarkersVisible="True">
+                                            <dx:AreaSeries.Data>
+                                                <dx:SeriesDataAdapter ArgumentDataMember="Period" DataSource="{Binding ListMonthlyTrend}">
+                                                    <dx:ValueDataMember Member="PlayCount" Type="Value" />
+                                                </dx:SeriesDataAdapter>
+                                            </dx:AreaSeries.Data>
+                                            <dx:AreaSeries.Style>
+                                                <dx:AreaSeriesStyle Fill="#6A5ACD" MarkerSize="8" Stroke="#8C7AE6" StrokeThickness="3">
+                                                    <dx:AreaSeriesStyle.FillEffect>
+                                                        <dx:TransparencyGradient BaselineAlpha="0.05" SeriesLineAlpha="0.55" />
+                                                    </dx:AreaSeriesStyle.FillEffect>
+                                                    <dx:AreaSeriesStyle.MarkerStyle>
+                                                        <dx:MarkerStyle Fill="#A29BFE" />
+                                                    </dx:AreaSeriesStyle.MarkerStyle>
+                                                </dx:AreaSeriesStyle>
+                                            </dx:AreaSeries.Style>
+                                        </dx:AreaSeries>
+                                    </dx:ChartView.Series>
+                                    <dx:ChartView.AxisX>
+                                        <dx:QualitativeAxisX />
+                                    </dx:ChartView.AxisX>
+                                    <dx:ChartView.AxisY>
+                                        <dx:NumericAxisY />
+                                    </dx:ChartView.AxisY>
+                                </dx:ChartView>
+                            </dx:DXBorder>
+                            <dx:DXBorder
+    Padding="12"
+    BackgroundColor="{AppThemeBinding Dark=#1A1A24, Light=#FFFFFF}"
+    BorderColor="{AppThemeBinding Dark=#262636, Light=#EAEAEA}"
+    BorderThickness="1"
+    CornerRadius="16">
+                                <VerticalStackLayout Spacing="6">
+                                    <Label FontAttributes="Bold" FontSize="12" Text="PLAYBACK COMPLETION BREAKDOWN" TextColor="DarkSlateBlue" />
+                                    <dx:PieChartView HeightRequest="200">
+                                        <dx:PieChartView.Series>
+                                            <dx:DonutSeries>
+                                                <dx:DonutSeries.Data>
+                                                    <dx:PieSeriesDataAdapter
+                            DataSource="{Binding ListPlaySkipRatio}"
+                            LabelDataMember="Label"
+                            ValueDataMember="YValue" />
+                                                </dx:DonutSeries.Data>
+                                                <dx:DonutSeries.Label>
+                                                    <dx:PieSeriesLabel TextPattern="{}{L}: {VP}%" />
+                                                </dx:DonutSeries.Label>
+                                            </dx:DonutSeries>
+                                        </dx:PieChartView.Series>
+                                        <dx:PieChartView.Legend>
+                                            <dx:Legend HorizontalPosition="Center" Orientation="LeftToRight" VerticalPosition="BottomOutside" />
+                                        </dx:PieChartView.Legend>
+                                    </dx:PieChartView>
+                                </VerticalStackLayout>
+                            </dx:DXBorder>
+
+                            <dx:DXBorder
+    Padding="12"
+    BackgroundColor="{AppThemeBinding Dark=#1A1A24, Light=#FFFFFF}"
+    BorderColor="#446A5ACD"
+    BorderThickness="1"
+    CornerRadius="16">
+                                <VerticalStackLayout Spacing="6">
+                                    <Label FontAttributes="Bold" FontSize="12" Text="LISTENING BY HOUR OF DAY" TextColor="DarkSlateBlue" />
+                                    <dx:ChartView HeightRequest="190">
+                                        <dx:ChartView.Series>
+                                            <dx:BarSeries DisplayName="Plays">
+                                                <dx:BarSeries.Data>
+                                                    <dx:SeriesDataAdapter ArgumentDataMember="Label" DataSource="{Binding ListTimeOfDayHeatmap}">
+                                                        <dx:ValueDataMember Member="YValue" Type="Value" />
+                                                    </dx:SeriesDataAdapter>
+                                                </dx:BarSeries.Data>
+                                                <dx:BarSeries.Style>
+                                                    <dx:BarSeriesStyle Fill="DarkSlateBlue" Stroke="MediumSlateBlue" />
+                                                </dx:BarSeries.Style>
+                                            </dx:BarSeries>
+                                        </dx:ChartView.Series>
+                                        <dx:ChartView.AxisX>
+                                            <dx:QualitativeAxisX />
+                                        </dx:ChartView.AxisX>
+                                        <dx:ChartView.AxisY>
+                                            <dx:NumericAxisY />
+                                        </dx:ChartView.AxisY>
+                                    </dx:ChartView>
+                                </VerticalStackLayout>
+                            </dx:DXBorder>
+                        </dx:DXStackLayout>
                     </dx:DXScrollView>
                 </dx:TabViewItem>
             </dx:TabView>

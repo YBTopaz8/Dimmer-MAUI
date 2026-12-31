@@ -78,6 +78,7 @@ public partial class SettingsPage : ContentPage
 
     private void FetchLyricsData_Click(object sender, EventArgs e)
     {
+        
         CancellationTokenSource cts = new CancellationTokenSource();
         _ = Task.Run(async () => await MyViewModel.LoadAllSongsLyricsFromOnlineAsync(cts));
     }
@@ -86,10 +87,7 @@ public partial class SettingsPage : ContentPage
     private async void OpenFolderScannerBtn_Clicked(object sender, EventArgs e)
     {
         await MyViewModel.AddMusicFolderViaPickerAsync();
-        var ress = await FilePicker.Default.PickMultipleAsync(new PickOptions() { FileTypes = new FilePickerFileType(new Dictionary<DevicePlatform, IEnumerable<string>>() { }) });
-        
-        var res = await FolderPicker.Default.PickAsync();
-        //res.Folder
+      
     }
 
 
